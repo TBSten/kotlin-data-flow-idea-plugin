@@ -1,6 +1,7 @@
-// The build of the IDE plugin (IntelliJ IDEA / Android Studio, build 261 and up).
+// The build of the IDE plugin (IntelliJ IDEA / Android Studio, build 262 and up).
 // Versions live in gradle/libs.versions.toml.
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -17,9 +18,18 @@ plugins {
 group = "me.tbsten.kotlindataflow"   // CUSTOMIZE
 version = "0.1.0"              // CUSTOMIZE
 
-// JBR 25, which the 263 platform runs on (standalone Jewel for 263 is Java 25 bytecode too).
+// JBR 25, which the 262 and 263 platforms run on (standalone Jewel for 263 is Java 25 bytecode too).
 // Gradle picks an installed JDK 25 by itself (toolchain auto-detection).
-kotlin { jvmToolchain(25) }
+kotlin {
+    jvmToolchain(25)
+    compilerOptions {
+        // The IDEs this plugin runs in bundle Kotlin 2.4 (262: 2.4.0, 263: 2.4.10) and provide the
+        // stdlib at runtime, so do not use language features or stdlib API newer than that even though
+        // the compiler is newer (see `kotlin` in gradle/libs.versions.toml).
+        languageVersion.set(KotlinVersion.KOTLIN_2_4)
+        apiVersion.set(KotlinVersion.KOTLIN_2_4)
+    }
+}
 
 // The UI Composables in src/shared/kotlin are compiled twice: into the plugin against the IDE's
 // bundled Jewel, and into `preview` against standalone Jewel, so the headless PNGs show what ships.
@@ -42,7 +52,9 @@ val previewImplementation: Configuration = configurations.getByName("previewImpl
 
 dependencies {
     intellijPlatform {
-        // 2026.1 = build 261. intellijIdeaCommunity(...) no longer resolves from 253 on.
+        // Build against the oldest supported platform (2026.2 = build 262) so the compiler rejects APIs
+        // newer than it; newer builds are covered by verifyPlugin. intellijIdeaCommunity(...) no longer
+        // resolves from 253 on.
         intellijIdea(libs.versions.intellijIdea.get())
         // Brings the Analysis API (K2), so analyze { } works without further dependencies.
         bundledPlugin("org.jetbrains.kotlin")
@@ -87,10 +99,10 @@ intellijPlatform {
     buildSearchableOptions = false
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "263"
+            sinceBuild = "262"
             // No upper bound: every future build is declared compatible. That promise is only
             // safe with `./gradlew verifyPlugin` (configured below) running on CI; otherwise
-            // narrow it to "263.*".
+            // narrow it to "262.*".
             untilBuild = provider { null }
         }
     }

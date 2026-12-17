@@ -3,7 +3,7 @@
 Draws the result of IntelliJ's Data Flow slicer (**Analyze Data Flow to / from Here**) for Kotlin as a
 graph: where a value is born, where it is transformed, where it is only handed on, and where it ends up.
 
-> Status: prototype. Targets IntelliJ IDEA / Android Studio build 263 and up (2026.3+), K2 mode.
+> Status: prototype. Targets IntelliJ IDEA / Android Studio build 262 and up (2026.2+, e.g. Android Studio Rabbit 2026.2.x), K2 mode.
 
 ## Try it
 

@@ -5,9 +5,11 @@
 # IntelliJ Platform Gradle Plugin (v2). Keep it equal to the plugins block of settings.gradle.kts,
 # which cannot read this catalog.
 intellijPlatformGradlePlugin = "2.20.1"
-# The SDK to build against: 2026.3.1 = build 263.
-intellijIdea = "2026.3.1"
-# Must not be newer than the Kotlin bundled in the target IDE. The Compose Compiler plugin uses it too.
+# The SDK to build against: the oldest supported platform, 2026.2.6 = build 262. Newer builds (263+)
+# are covered by verifyPlugin and the end-to-end tests.
+intellijIdea = "2026.2.6"
+# The compiler may be newer than the Kotlin bundled in the IDE (262: 2.4.0, 263: 2.4.10) as long as
+# languageVersion / apiVersion in build.gradle.kts stay at the bundled one. The Compose Compiler plugin uses it too.
 kotlin = "2.5.0"
 # Compose Multiplatform for the standalone preview only. Verified with the Kotlin above. There is no
 # official table of the minimum Kotlin per release; when moving either version, check the
