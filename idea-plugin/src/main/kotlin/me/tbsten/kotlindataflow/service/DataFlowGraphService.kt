@@ -64,6 +64,21 @@ class DataFlowGraphService(private val project: Project) {
         analyze(element, direction)
     }
 
+    /**
+     * A one-line description of [state] for the end-to-end tests, which read it through the Driver
+     * (`@Remote` proxies can only pass simple values).
+     */
+    fun debugSummary(): String = when (val s = _state.value) {
+        DataFlowUiState.Empty -> "Empty"
+        is DataFlowUiState.Loading -> "Loading"
+        is DataFlowUiState.Failed -> "Failed: ${s.message}"
+        is DataFlowUiState.Ready -> buildString {
+            append("Ready direction=${s.graph.direction} nodes=${s.graph.nodes.size} edges=${s.graph.edges.size}")
+            append(" roles=" + s.graph.nodes.groupingBy { it.role }.eachCount().toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" })
+            append(" codes=" + s.graph.nodes.joinToString("|") { it.code })
+        }
+    }
+
     fun navigate(node: FlowNode) {
         val anchor = node.anchor ?: return
         ApplicationManager.getApplication().invokeLater {

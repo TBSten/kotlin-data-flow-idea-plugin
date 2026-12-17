@@ -71,6 +71,11 @@ dependencies {
     val composeVersion = libs.versions.composeMultiplatform.get()
     previewImplementation("org.jetbrains.compose.ui:ui:$composeVersion")
     previewImplementation("org.jetbrains.compose.foundation:foundation:$composeVersion")
+    // The Compose Compiler plugin applies to every source set and refuses to compile without a
+    // Compose runtime; the end-to-end tests (src/testUi) use none, so give them one at compile time only.
+    "testUiCompileOnly"("org.jetbrains.compose.runtime:runtime:$composeVersion")
+    // Starter pulls in the JUnit Vintage engine, which refuses to start without JUnit 4.12+.
+    "testUiRuntimeOnly"(libs.junit4)
     val jewelForIde = libs.versions.jewelForIde.get()
     previewImplementation("org.jetbrains.jewel:jewel-int-ui-standalone:${libs.versions.jewel.get()}-$jewelForIde")
     // Without it AllIconsKeys render as magenta placeholders in the standalone preview.
@@ -115,7 +120,15 @@ fun registerPreviewTask(name: String, mode: String, desc: String) = tasks.regist
 registerPreviewTask("updatePreview", "update", "Render preview PNGs, write the gallery, and force-refresh the golden snapshots.")
 registerPreviewTask("verifyPreview", "verify", "Render preview PNGs and fail the build if any differs from the golden snapshots (VRT gate).")
 
-// Open the repository (test-project is the sample to try the plugin on) in the sandbox IDE.
+// Open the sample project (../test-project) in the sandbox IDE.
 tasks.runIde {
-    argumentProviders += CommandLineArgumentProvider { listOf(rootDir.parentFile.absolutePath) }
+    argumentProviders += CommandLineArgumentProvider { listOf(rootDir.resolveSibling("test-project").absolutePath) }
+}
+
+// End-to-end tests in a real IDE (IDE Starter + Driver), from src/testUi: `./gradlew testUi`.
+// The task (IntelliJ Platform Gradle Plugin 2.20+) installs the plugin zip into a downloaded IDE of
+// the target version and is not part of `check`; it opens ../test-project and saves screenshots.
+tasks.named<Test>("testUi") {
+    systemProperty("e2e.test.project", rootDir.resolveSibling("test-project").absolutePath)
+    systemProperty("e2e.screenshots", layout.buildDirectory.dir("e2e-screenshots").get().asFile.absolutePath)
 }

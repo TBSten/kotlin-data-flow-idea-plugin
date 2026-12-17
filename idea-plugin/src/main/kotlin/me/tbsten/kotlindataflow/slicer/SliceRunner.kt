@@ -4,7 +4,9 @@ import com.intellij.analysis.AnalysisScope
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
+import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiWhiteSpace
 import com.intellij.slicer.DuplicateMap
 import com.intellij.slicer.LanguageSlicing
 import com.intellij.slicer.SliceAnalysisParams
@@ -52,6 +54,15 @@ object SliceRunner {
         }
     }
 
+    /** The element's code on one line, without the comments in front of a declaration. */
+    internal fun codeOf(element: PsiElement): String {
+        val firstCode = generateSequence(element.firstChild) { it.nextSibling }
+            .firstOrNull { it !is PsiComment && it !is PsiWhiteSpace }
+        val start = firstCode?.textRange?.startOffset ?: element.textRange.startOffset
+        val text = element.containingFile?.text?.substring(start, element.textRange.endOffset) ?: element.text
+        return text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ").take(120)
+    }
+
     private class Walker(private val limits: Limits) {
         var truncated = false
         private var visited = 0
@@ -76,7 +87,7 @@ object SliceRunner {
             val document = file?.viewProvider?.document
             val offset = usage.navigationOffset.takeIf { it >= 0 } ?: element.textOffset
             return SliceTreeNode(
-                code = element.text.lineSequence().map { it.trim() }.joinToString(" ").take(120),
+                code = codeOf(element),
                 container = KotlinNodeKinds.containerOf(element),
                 kind = KotlinNodeKinds.kindOf(element),
                 anchor = virtualFile?.let {

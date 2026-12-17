@@ -61,6 +61,7 @@ internal class SliceRunnerTest : AnalysisTestBase() {
             "Flow.kt",
             """
             class Item(val name: String)
+            // Loads the item.
             fun <caret>load(): Item = Item("x")
             fun show(text: String) = println(text)
             fun a() { val item = load(); show(item.name) }
@@ -74,6 +75,7 @@ internal class SliceRunnerTest : AnalysisTestBase() {
         assertTrue("both callers are reached: ${graph.dump()}", graph.nodes.any { it.container == "a()" } && graph.nodes.any { it.container == "b()" })
         assertTrue("something ends the flow: ${graph.dump()}", graph.nodes.any { it.role == NodeRole.SINK })
         assertEquals("the function names itself as its container", "load()", graph.target.container)
+        assertEquals("the comment in front is not part of the label", "fun load(): Item = Item(\"x\")", graph.target.code)
     }
 
     private fun sliceAtCaret(direction: SliceDirection): FlowGraph {

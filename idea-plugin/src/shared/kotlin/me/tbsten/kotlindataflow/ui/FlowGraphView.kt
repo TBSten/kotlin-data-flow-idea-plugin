@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,7 +38,23 @@ import org.jetbrains.jewel.ui.component.Text
 fun FlowGraphView(graph: FlowGraph, onNodeClick: (FlowNode) -> Unit, modifier: Modifier = Modifier) {
     val layout = remember(graph) { FlowGraphLayout.compute(graph) }
     val dark = JewelTheme.isDark
-    Box(modifier.verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())) {
+    val horizontal = rememberScrollState()
+    val vertical = rememberScrollState()
+    val density = LocalDensity.current
+    // Bring the node the user asked about into view: with sources on the left, the target of a
+    // "to here" slice is at the far right, out of a narrow tool window.
+    LaunchedEffect(graph, horizontal.viewportSize, vertical.viewportSize) {
+        // Before the first layout the viewport is 0 and maxValue is unbounded: wait for real sizes.
+        if (horizontal.viewportSize == 0 || vertical.viewportSize == 0) return@LaunchedEffect
+        val target = layout.positions[graph.targetId] ?: return@LaunchedEffect
+        with(density) {
+            val centerX = (target.x + FlowGraphLayout.NODE_WIDTH / 2).dp.roundToPx()
+            val centerY = (target.y + FlowGraphLayout.NODE_HEIGHT / 2).dp.roundToPx()
+            horizontal.scrollTo((centerX - horizontal.viewportSize / 2).coerceIn(0, horizontal.maxValue))
+            vertical.scrollTo((centerY - vertical.viewportSize / 2).coerceIn(0, vertical.maxValue))
+        }
+    }
+    Box(modifier.verticalScroll(vertical).horizontalScroll(horizontal)) {
         Box(Modifier.size(layout.width.dp, layout.height.dp)) {
             Canvas(Modifier.size(layout.width.dp, layout.height.dp)) {
                 graph.edges.forEach { edge ->

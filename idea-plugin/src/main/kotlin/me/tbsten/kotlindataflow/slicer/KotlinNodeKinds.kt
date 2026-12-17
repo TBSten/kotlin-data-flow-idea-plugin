@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.psi.KtBinaryExpressionWithTypeRHS
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtConstantExpression
+import org.jetbrains.kotlin.psi.KtConstructor
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
@@ -39,7 +40,7 @@ internal object KotlinNodeKinds {
             e is KtStringTemplateExpression -> if (e.hasInterpolation()) NodeKind.STRING_TEMPLATE else NodeKind.LITERAL
             e is KtParameter -> NodeKind.PARAMETER
             e is KtProperty -> if (e.isLocal) NodeKind.LOCAL_VARIABLE else NodeKind.PROPERTY
-            e is KtFunctionLiteral || e is KtNamedFunction -> NodeKind.FUNCTION
+            e is KtFunctionLiteral || e is KtNamedFunction || e is KtConstructor<*> -> NodeKind.FUNCTION
             e is KtCallExpression -> callKind(e)
             e is KtDotQualifiedExpression || e is KtSafeQualifiedExpression -> qualifiedKind(e)
             e is KtBinaryExpression && e.operationToken == KtTokens.EQ -> NodeKind.ASSIGNMENT
