@@ -1,0 +1,37 @@
+# Kotlin Data Flow (IntelliJ plugin)
+
+Draws the result of IntelliJ's Data Flow slicer (**Analyze Data Flow to / from Here**) for Kotlin as a
+graph: where a value is born, where it is transformed, where it is only handed on, and where it ends up.
+
+> Status: prototype. Targets IntelliJ IDEA / Android Studio build 263 and up (2026.3+), K2 mode.
+
+## Try it
+
+Requirements: a JDK 25 is picked up automatically by Gradle's toolchain detection (`test-project` uses 21).
+
+```bash
+./gradlew :idea-plugin:runIde
+```
+
+This starts a sandbox IDE with the plugin and opens [`test-project/`](test-project/), a sample Kotlin
+project. Put the caret on a value, then run **Data Flow Graph: To Here** or **From Here** from the editor's
+context menu (or the *Analyze* menu). The graph appears in the **Kotlin Data Flow** tool window on the right.
+[`test-project/README.md`](test-project/README.md) lists good places to try.
+
+The first run downloads the IDE, which takes a while.
+
+## Develop
+
+| Command | What it does |
+|---|---|
+| `./gradlew :idea-plugin:test` | Unit and light-fixture tests (K2 Analysis API, real slicer) |
+| `./gradlew :idea-plugin:verifyPreview` | Headless Compose render of the graph UI, compared with the golden PNGs in `idea-plugin/snapshots/preview` |
+| `./gradlew :idea-plugin:updatePreview` | Re-render the previews and refresh the goldens |
+| `./gradlew :idea-plugin:testUi` | End-to-end test in a real IDE (IDE Starter + Driver). The first run downloads the IDE (~10+ min); screenshots go to `idea-plugin/build/e2e-screenshots` |
+| `./gradlew :idea-plugin:buildPlugin` | Build the plugin zip |
+
+## Layout
+
+- `idea-plugin/` — the plugin (independent Gradle build, because it must compile with the Kotlin bundled in the target IDE).
+- `test-project/` — sample code to try the plugin against (also an independent build, so the IDE can open it alone).
+- Root `settings.gradle.kts` includes both, so tasks can be run from the repository root.
