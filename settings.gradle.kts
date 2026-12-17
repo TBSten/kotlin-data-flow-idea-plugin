@@ -1,24 +1,13 @@
-// Root build: the sample code (test-project) plus the IDE plugin as an included build.
+// Root build: the IDE plugin and the sample code it is tried against, both as included builds.
 //
-// idea-plugin/ is an independent build (its own settings.gradle.kts / version catalog) because an
-// IntelliJ plugin must be compiled with a Kotlin no newer than the one bundled in the target IDE,
-// and one Gradle build cannot mix two Kotlin Gradle Plugin versions. includeBuild keeps it isolated
-// while still letting the root run its tasks, e.g. `./gradlew :idea-plugin:buildPlugin`.
-
-pluginManagement {
-    repositories {
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-
-dependencyResolutionManagement {
-    repositories {
-        mavenCentral()
-    }
-}
+// - idea-plugin/ must compile with a Kotlin no newer than the one bundled in the target IDE, and one
+//   Gradle build cannot mix two Kotlin Gradle Plugin versions, so it stays an independent build.
+// - test-project/ is opened on its own by `runIde` and the end-to-end tests (testUi), so it is an
+//   independent build as well.
+//
+// Run their tasks from here, e.g. `./gradlew :idea-plugin:buildPlugin` or `./gradlew :test-project:run`.
 
 rootProject.name = "kotlin-data-flow-idea-plugin"
 
-include(":test-project")
 includeBuild("idea-plugin")
+includeBuild("test-project")

@@ -6,7 +6,7 @@ Sample Kotlin code to try the plugin against. Open this repository in the sandbo
 
 | File | Caret on | Direction | What to look for |
 |---|---|---|---|
-| `item/ItemDetailScreen.kt` | `title` in `text(title)` | To Here | The whole path back to `FakeHttpClient.get`: trims and parses are transforms, the view-model hops are dashed relays |
+| `item/ItemDetailScreen.kt` | `item` in `val item = state.item` | To Here | The path back through the view model and the repository to `toDomain()`, where the `Item` is built. The view-model hops are dashed relays |
 | `item/ItemRepository.kt` | `getItem` | From Here | One source fanning out to `ItemDetailViewModel` and `OtherViewModel` |
 | `item/ItemApi.kt` | `name =` argument | To Here | Data entering from the response map |
 | `pricing/PriceCalculator.kt` | `yen` | To Here | Many sources (prices, quantities, coupon, membership) merging through arithmetic and `when` |

@@ -6,9 +6,10 @@ class ItemDetailScreen(private val viewModel: ItemDetailViewModel) {
     fun render(): String = when (val state = viewModel.uiState.value) {
         ItemDetailUiState.Loading -> "Loading…"
         is ItemDetailUiState.Stable -> {
+            // Try: "Data Flow Graph: To Here" on `item` — back through the view model and the
+            // repository to where the Item is built from the HTTP response.
             val item = state.item
-            // Try: "Data Flow Graph: To Here" on `title` — back through the view model and the
-            // repository to the HTTP response.
+            // A string template makes a new value, so "To Here" on `title` stops at the template.
             val title = "name = ${item.name}"
             text(title) + "\n" + text("id = ${item.id}")
         }
