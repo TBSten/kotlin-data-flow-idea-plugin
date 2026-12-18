@@ -14,6 +14,10 @@ internal object SampleGraphs {
     private fun node(code: String, container: String?, kind: NodeKind, file: String, line: Int, vararg children: SliceTreeNode) =
         SliceTreeNode(code, container, kind, SourceAnchor("/sample/$file", file, offset = nextOffset++, line = line), children.toList())
 
+    /** [node] reached through a computation: an input of its parent (to here) or the result of it (from here). */
+    private fun derived(code: String, container: String?, kind: NodeKind, file: String, line: Int, vararg children: SliceTreeNode) =
+        node(code, container, kind, file, line, *children).copy(derived = true)
+
     /** "Data flow to here" on `Text(item.name)`: from the HTTP response to the screen. */
     val toHere: FlowGraph = run {
         val json = node("response.body.json[\"name\"] as String", "toItem()", NodeKind.OPERATOR, "ItemApi.kt", 14)
@@ -34,5 +38,22 @@ internal object SampleGraphs {
         val log = node("logger.log(item)", "OtherViewModel.doSomething()", NodeKind.CALL, "OtherViewModel.kt", 7)
         node("fun getItem(): Item", "ItemRepository.getItem()", NodeKind.FUNCTION, "ItemRepository.kt", 5, local, log)
             .let { SliceTreeToGraph.convert(it, SliceDirection.FROM_HERE) }
+    }
+
+    /** "Data flow to here" on `Item.id`: set from `id.toInt()`, which is computed from `ItemApiResponse.id`. */
+    val derivedToHere: FlowGraph = run {
+        val literal = node("\"42\"", "FakeHttpClient.get()", NodeKind.LITERAL, "ItemApi.kt", 5)
+        val apiField = node("val id: String", "ItemApiResponse", NodeKind.PARAMETER, "ItemApi.kt", 11, literal)
+        val toInt = node("id.toInt()", "toDomain()", NodeKind.CALL, "Item.kt", 7, derived("id", "toDomain()", NodeKind.REFERENCE, "Item.kt", 7, apiField))
+        node("val id: Int", "Item", NodeKind.PARAMETER, "Item.kt", 4, toInt)
+            .let { SliceTreeToGraph.convert(it, SliceDirection.TO_HERE) }
+    }
+
+    /** "Called from" on `CartViewModel.addToCart`: the click handlers of the screen, through a second view model function. */
+    val calledFrom: FlowGraph = run {
+        val click = node("viewModel.addToCart(1, \"Mug\")", "CartScreen.render()", NodeKind.CALL, "Cart.kt", 42)
+        val twice = node("addToCart(id)", "CartViewModel.addTwice()", NodeKind.CALL, "Cart.kt", 31, node("viewModel.addTwice(2)", "CartScreen.render()", NodeKind.CALL, "Cart.kt", 43))
+        node("fun addToCart(id: Int, name: String)", "CartViewModel.addToCart()", NodeKind.FUNCTION, "Cart.kt", 27, click, twice)
+            .let { SliceTreeToGraph.convert(it, SliceDirection.CALLED_FROM) }
     }
 }

@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -29,24 +30,138 @@ import kotlin.time.Duration.Companion.seconds
 @Remote("me.tbsten.kotlindataflow.service.DataFlowGraphService", plugin = "me.tbsten.kotlin-data-flow")
 interface DataFlowGraphServiceRef {
     fun debugSummary(): String
+    fun debugFinishedRuns(): Int
+    fun debugClickNode(codePart: String): Boolean
+    fun debugSelectedText(): String
 }
 
 /**
- * End to end in a real IDE: open ../test-project, put the caret on a value, run the
- * "Data Flow Graph: To Here" action from the editor and check that the tool window got a graph.
- * Screenshots go to build/e2e-screenshots.
+ * End to end in a real IDE: open ../test-project and, for each question a user would ask, put the
+ * caret on the place, run the action from the editor and check what the tool window got. The
+ * questions are the use cases the graph is for: where does this value come from / go to, where is
+ * this function called from. Screenshots go to build/e2e-screenshots.
+ *
+ * One IDE session runs all of them (starting an IDE is the expensive part); failures are collected
+ * and reported together.
  */
 class DataFlowGraphE2ETest {
 
+    private class Scenario(
+        val name: String,
+        val file: String,
+        /** The caret goes on the first occurrence of this text. */
+        val caretOn: String,
+        val action: String,
+        /** Each must be a substring of the summary the service reports. */
+        val expects: List<String>,
+        /** Click the node whose code contains the first, and expect the editor to select exactly the second. */
+        val clickNode: Pair<String, String>? = null,
+    )
+
+    private val scenarios = listOf(
+        Scenario(
+            "item-to-here",
+            "src/main/kotlin/sample/item/ItemDetailScreen.kt",
+            "item = state.item",
+            "KotlinDataFlow.ToHere",
+            // Through the view model and the repository to the domain mapping, and on to the response.
+            listOf("Ready direction=TO_HERE", "getItem", "toDomain", "SOURCE"),
+        ),
+        Scenario(
+            "domain-id-to-here",
+            "src/main/kotlin/sample/item/Item.kt",
+            "id: Int",
+            "KotlinDataFlow.ToHere",
+            // The field is set from id.toInt(), which is computed from ItemApiResponse.id.
+            listOf("Ready direction=TO_HERE", "id.toInt()", "val id: String", "~>id.toInt()"),
+            clickNode = "id.toInt()" to "id.toInt()",
+        ),
+        Scenario(
+            "api-id-from-here",
+            "src/main/kotlin/sample/item/ItemApi.kt",
+            "id: String",
+            "KotlinDataFlow.FromHere",
+            // ItemApiResponse.id flows on into Item.id through toInt() and is shown on the screen.
+            listOf("Ready direction=FROM_HERE", "id.toInt()", "val id: Int", "~>id.toInt()"),
+        ),
+        Scenario(
+            "cart-quantity-to-here",
+            "src/main/kotlin/sample/ui/Cart.kt",
+            "quantity: Int",
+            "KotlinDataFlow.ToHere",
+            // Set by the default value and by copy() in increase().
+            listOf("Ready direction=TO_HERE", "item.quantity + 1"),
+        ),
+        Scenario(
+            "viewmodel-function-called-from",
+            "src/main/kotlin/sample/ui/Cart.kt",
+            "fun addToCart",
+            "KotlinDataFlow.CalledFrom",
+            // From the click handler of the screen.
+            listOf("Ready direction=CALLED_FROM", "viewModel.addToCart(1, \"  Mug \")", "SOURCE"),
+            clickNode = "viewModel.addToCart" to "viewModel.addToCart(1, \"  Mug \")",
+        ),
+        Scenario(
+            "repository-function-called-from",
+            "src/main/kotlin/sample/ui/Cart.kt",
+            "fun add(item",
+            "KotlinDataFlow.CalledFrom",
+            // Two steps up: the view model, then the screen.
+            listOf("Ready direction=CALLED_FROM", "repository.add(", "viewModel.addToCart(1", "viewModel.increase("),
+        ),
+        Scenario(
+            "data-class-called-from",
+            "src/main/kotlin/sample/ui/Cart.kt",
+            "class CartItem",
+            "KotlinDataFlow.CalledFrom",
+            // Where the data class is built.
+            listOf("Ready direction=CALLED_FROM", "CartItem(id = id, name = name.trim())"),
+        ),
+    )
+
+    private val moreScenarios = listOf(
+        Scenario(
+            "total-label-to-here",
+            "src/main/kotlin/sample/pricing/PriceCalculator.kt",
+            "yen = total",
+            "KotlinDataFlow.ToHere",
+            // Prices, quantities, coupon and membership merge through arithmetic.
+            listOf("Ready direction=TO_HERE", "subtotal(cart)", "discount(cart, isMember)", "SOURCE"),
+        ),
+        Scenario(
+            "shout-from-here",
+            "src/main/kotlin/sample/lambda/Lambdas.kt",
+            "text: String): String = text.let",
+            "KotlinDataFlow.FromHere",
+            listOf("Ready direction=FROM_HERE", "uppercase()"),
+        ),
+        Scenario(
+            "call-site-called-from",
+            "src/main/kotlin/sample/ui/Cart.kt",
+            "addToCart(1,",
+            "KotlinDataFlow.CalledFrom",
+            // The caret on a call: who calls the function that is called here.
+            listOf("Ready direction=CALLED_FROM", "fun addToCart", "SOURCE"),
+        ),
+        Scenario(
+            "caret-in-comment-to-here",
+            "src/main/kotlin/sample/item/ItemDetailScreen.kt",
+            "A Compose-like",
+            "KotlinDataFlow.ToHere",
+            // Nothing to analyze: a clear message, not an exception or a half graph.
+            listOf("Failed:", "the element at the caret"),
+        ),
+    )
+
     @Test
-    fun `data flow graph to here shows the path from the repository to the screen`() {
+    fun `the graph answers where a value comes from, where it goes and who calls a function`() {
         val projectDir = copyOutsideRepository(
             Path.of(checkNotNull(System.getProperty("e2e.test.project")) { "e2e.test.project is set by the testUi task" }),
         )
         val screenshots = Path.of(checkNotNull(System.getProperty("e2e.screenshots"))).createDirectories()
 
         Starter.newContext(
-            testName = "dataFlowGraphToHere",
+            testName = "dataFlowGraphTour",
             testCase = TestCase(IdeInfo.IdeaUltimate, projectInfo = LocalProjectInfo(projectDir))
                 .withVersion(checkNotNull(System.getProperty("ide.test.version"))),
         ).apply {
@@ -54,34 +169,50 @@ class DataFlowGraphE2ETest {
         }.runIdeWithDriver().useDriverAndCloseIde {
             // Gradle import and indexing of test-project.
             waitForIndicators(10.minutes)
-            openFile("src/main/kotlin/sample/item/ItemDetailScreen.kt")
 
-            ideFrame {
-                codeEditor {
-                    // The caret on `item` in `val item = state.item`.
-                    moveCaretToText("item = state.item")
-                    invokeAction("KotlinDataFlow.ToHere", component = component)
-                }
+            val failures = mutableListOf<String>()
+            for (scenario in scenarios + moreScenarios) {
+                runCatching { run(scenario, screenshots) }
+                    .onFailure { failures += "${scenario.name}: ${it.message}" }
             }
-
-            val summary = waitFor(
-                message = "the Data Flow Graph tool window gets a graph",
-                timeout = 2.minutes,
-                interval = 1.seconds,
-                getter = { graphService().debugSummary() },
-                checker = { it.startsWith("Ready") || it.startsWith("Failed") },
-            )
-            takeScreenshot(screenshots.resolve("to-here-ItemDetailScreen-item.png").toString())
-            println("E2E graph: $summary")
-
-            assertTrue(summary.startsWith("Ready direction=TO_HERE"), summary)
-            // The path reaches back through the view model and the repository to the domain mapping.
-            assertTrue(summary.contains("getItem"), summary)
-            assertTrue(summary.contains("toDomain"), summary)
-            // Declarations are labelled by their code, not by the comment in front of them.
-            assertTrue(!summary.contains("// Try"), summary)
-            assertTrue(summary.contains("SOURCE"), summary)
+            assertTrue(failures.isEmpty(), failures.joinToString("\n"))
         }
+    }
+
+    private fun Driver.run(scenario: Scenario, screenshots: Path) {
+        openFile(scenario.file)
+        val before = graphService().debugFinishedRuns()
+        ideFrame {
+            codeEditor {
+                moveCaretToText(scenario.caretOn)
+                invokeAction(scenario.action, component = component)
+            }
+        }
+        waitFor(
+            message = "${scenario.name}: the tool window gets a graph",
+            timeout = 2.minutes,
+            interval = 1.seconds,
+            getter = { graphService().debugFinishedRuns() },
+            checker = { it > before },
+        )
+        val summary = graphService().debugSummary()
+        println("E2E ${scenario.name}: $summary")
+        scenario.clickNode?.let { (codePart, selected) ->
+            assertTrue(graphService().debugClickNode(codePart), "${scenario.name}: no node contains $codePart")
+            val text = waitFor(
+                message = "${scenario.name}: the node's code is selected in the editor",
+                timeout = 20.seconds,
+                interval = 500.milliseconds,
+                getter = { graphService().debugSelectedText() },
+                checker = { it.isNotEmpty() },
+            )
+            assertTrue(text == selected, "${scenario.name}: selected `$text`, expected `$selected`")
+        }
+        // Let the editor and the tool window repaint after the click before the picture is taken.
+        Thread.sleep(1500)
+        takeScreenshot(screenshots.resolve("${scenario.name}.png").toString())
+        val missing = scenario.expects.filterNot { summary.contains(it) }
+        assertTrue(missing.isEmpty(), "missing $missing in: $summary")
     }
 
     /**

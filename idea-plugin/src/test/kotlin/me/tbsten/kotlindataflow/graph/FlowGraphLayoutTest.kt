@@ -32,4 +32,18 @@ internal class FlowGraphLayoutTest : TestCase() {
         ys.zipWithNext().forEach { (upper, lower) -> assertTrue(lower - upper >= FlowGraphLayout.NODE_HEIGHT) }
         assertTrue(layout.height >= ys.last() + FlowGraphLayout.NODE_HEIGHT)
     }
+
+    fun `test top to bottom puts the sources on top and siblings side by side`() {
+        val layout = FlowGraphLayout.compute(graph("a" to "b", "a" to "c", "b" to "d"), FlowOrientation.TOP_TO_BOTTOM)
+        val a = layout.positions.getValue("a")
+        val b = layout.positions.getValue("b")
+        val c = layout.positions.getValue("c")
+        val d = layout.positions.getValue("d")
+        assertTrue(a.y + FlowGraphLayout.NODE_HEIGHT <= b.y)
+        assertTrue(b.y + FlowGraphLayout.NODE_HEIGHT <= d.y)
+        assertEquals(b.y, c.y)
+        assertTrue(b.x + layout.nodeWidth <= c.x || c.x + layout.nodeWidth <= b.x)
+        assertTrue(layout.width >= maxOf(b.x, c.x) + layout.nodeWidth)
+        assertTrue(layout.height >= d.y + FlowGraphLayout.NODE_HEIGHT)
+    }
 }

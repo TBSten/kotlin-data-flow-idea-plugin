@@ -11,7 +11,10 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiWhiteSpace
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,6 +42,11 @@ class DataFlowGraphService(private val project: Project) {
     @Volatile
     private var running: ProgressIndicator? = null
 
+    /** How many analyses ended with a graph or a failure; the end-to-end tests wait for it to grow. */
+    private val finishedRuns = AtomicInteger()
+
+    fun debugFinishedRuns(): Int = finishedRuns.get()
+
     /** Numbers the analyses so that a slow, superseded one cannot overwrite the newer result. */
     private val generation = AtomicInteger()
 
@@ -46,7 +54,10 @@ class DataFlowGraphService(private val project: Project) {
     fun analyze(atCaret: PsiElement, direction: SliceDirection) {
         lastAtCaret = SmartPointerManager.createPointer(atCaret)
         ToolWindowManager.getInstance(project).getToolWindow(KotlinDataFlowToolWindowFactory.TOOL_WINDOW_ID)?.show()
-        val label = atCaret.text.trim().take(40).ifEmpty { "the element at the caret" }
+        // A comment or a blank has no code to show: do not put its text into the messages.
+        val inComment = PsiTreeUtil.getParentOfType(atCaret, PsiComment::class.java, false) != null // also KDoc
+        val label = atCaret.text.trim().take(40).takeUnless { inComment || atCaret is PsiWhiteSpace }
+            ?.ifEmpty { null } ?: "the element at the caret"
         val id = generation.incrementAndGet()
         running?.cancel()
         if (DumbService.isDumb(project)) {
@@ -56,7 +67,9 @@ class DataFlowGraphService(private val project: Project) {
         _state.value = DataFlowUiState.Loading(label, direction)
         object : Task.Backgroundable(project, "Analyzing ${direction.title.lowercase()}", true) {
             private fun publish(state: DataFlowUiState) {
-                if (generation.get() == id) _state.value = state
+                if (generation.get() != id) return
+                _state.value = state
+                if (state is DataFlowUiState.Ready || state is DataFlowUiState.Failed) finishedRuns.incrementAndGet()
             }
 
             override fun run(indicator: ProgressIndicator) {
@@ -106,7 +119,25 @@ class DataFlowGraphService(private val project: Project) {
             append("Ready direction=${s.graph.direction} nodes=${s.graph.nodes.size} edges=${s.graph.edges.size}")
             append(" roles=" + s.graph.nodes.groupingBy { it.role }.eachCount().toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" })
             append(" codes=" + s.graph.nodes.joinToString("|") { it.code })
+            append(" edges=" + s.graph.edges.joinToString("|") { e -> "${s.graph.node(e.from).code}${if (e.derived) "~>" else "->"}${s.graph.node(e.to).code}" })
         }
+    }
+
+    /** Clicks the node whose code contains [codePart], as the end-to-end tests do. Returns false when there is none. */
+    fun debugClickNode(codePart: String): Boolean {
+        val graph = (_state.value as? DataFlowUiState.Ready)?.graph ?: return false
+        val node = graph.nodes.firstOrNull { it.code.contains(codePart) } ?: return false
+        navigate(node)
+        return true
+    }
+
+    /** The text selected in the editor that is in front, once the navigation of [debugClickNode] has run. */
+    fun debugSelectedText(): String {
+        var text = ""
+        ApplicationManager.getApplication().invokeAndWait {
+            text = FileEditorManager.getInstance(project).selectedTextEditor?.selectionModel?.selectedText.orEmpty()
+        }
+        return text
     }
 
     fun navigate(node: FlowNode) {

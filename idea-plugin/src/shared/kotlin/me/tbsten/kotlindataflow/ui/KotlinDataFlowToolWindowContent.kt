@@ -54,7 +54,7 @@ fun KotlinDataFlowToolWindowContent(
         when (state) {
             DataFlowUiState.Empty -> Text(
                 "Put the caret on a Kotlin variable, property, parameter or function and run " +
-                    "\"Data Flow Graph: To Here / From Here\" from the editor's context menu.",
+                    "\"Data Flow Graph: To Here / From Here / Called From\" from the editor's context menu.",
                 color = JewelTheme.globalColors.text.info,
             )
             is DataFlowUiState.Loading -> Text("Analyzing ${state.direction.title.lowercase()}: ${state.target} …")
@@ -101,34 +101,39 @@ private fun Header(graph: FlowGraph, onDirectionChange: (SliceDirection) -> Unit
 private fun Legend(direction: SliceDirection) {
     val dark = JewelTheme.isDark
     val edge = edgeColor(dark)
-    // Wraps in a narrow tool window instead of running off the right edge.
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        legendRoles(direction).forEach { role ->
-            val style = roleStyle(role, dark)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(14.dp, 10.dp)) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawRoundRect(style.fill, cornerRadius = CornerRadius(3.dp.toPx()))
-                        drawRoundRect(
-                            style.border,
-                            cornerRadius = CornerRadius(3.dp.toPx()),
-                            style = Stroke(
-                                width = style.borderWidth.dp.toPx().coerceAtMost(2.dp.toPx()),
-                                pathEffect = if (style.dashed) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())) else null,
-                            ),
-                        )
-                    }
-                }
-                Text(roleLabel(role, direction), fontSize = 11.sp, maxLines = 1)
-            }
+    // Two rows, so that none of it runs off the edge of a narrow tool window.
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            legendRoleSamples(direction, dark)
         }
         if (direction != SliceDirection.CALLED_FROM) {
-            EdgeSample(solid = true, color = edge, label = "handed on")
-            EdgeSample(solid = false, color = edge, label = "input of")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                EdgeSample(solid = true, color = edge, label = "handed on as it is")
+                EdgeSample(solid = false, color = edge, label = "input of a computation")
+            }
+        }
+    }
+}
+
+@Composable
+private fun legendRoleSamples(direction: SliceDirection, dark: Boolean) {
+    legendRoles(direction).forEach { role ->
+        val style = roleStyle(role, dark)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(14.dp, 10.dp)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawRoundRect(style.fill, cornerRadius = CornerRadius(3.dp.toPx()))
+                    drawRoundRect(
+                        style.border,
+                        cornerRadius = CornerRadius(3.dp.toPx()),
+                        style = Stroke(
+                            width = style.borderWidth.dp.toPx().coerceAtMost(2.dp.toPx()),
+                            pathEffect = if (style.dashed) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())) else null,
+                        ),
+                    )
+                }
+            }
+            Text(roleLabel(role, direction), fontSize = 11.sp, maxLines = 1)
         }
     }
 }

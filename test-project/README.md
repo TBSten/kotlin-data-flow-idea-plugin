@@ -2,7 +2,7 @@
 
 Sample Kotlin code to try the plugin against. Open this repository in the sandbox IDE
 (`./gradlew :idea-plugin:runIde`), put the caret on the place below and run
-**Data Flow Graph: To Here / From Here** from the editor's context menu.
+**Data Flow Graph: To Here / From Here / Called From** from the editor's context menu.
 
 | File | Caret on | Direction | What to look for |
 |---|---|---|---|
@@ -13,7 +13,7 @@ Sample Kotlin code to try the plugin against. Open this repository in the sandbo
 | `relay/Relay.kt` | `holder.value` | To Here | A chain that only hands the value on: every middle node is faint and dashed |
 | `ui/Cart.kt` | `quantity` of `CartItem` | To Here | Where a data class field is set: the constructor default, `copy()` in `increase()` |
 | `ui/Cart.kt` | `addToCart` / `CartRepository.add` | Called From | Which place in the UI ends up calling a view model function: `CartScreen.render()` click handlers, up to the entry point |
-| `item/ItemApi.kt` | `id` of `Item` (`item/Item.kt`) | To Here | `id.toInt()` and `ItemApiResponse.id` are both origins: the chain goes through the call into the API response |
+| `item/Item.kt` | `id` of `Item` | To Here | `id.toInt()` and `ItemApiResponse.id` are both origins: the chain goes through the call into the API response |
 | `lambda/Lambdas.kt` | `text` parameter of `shout` | From Here | The value flowing into a lambda and a string template |
 
 `./gradlew :test-project:run` runs it, to show the code is real.

@@ -5,7 +5,8 @@
     <description><![CDATA[
         Draws the result of IntelliJ's Data Flow slicer ("Analyze Data Flow to / from Here") for Kotlin
         as a graph: where a value is born, where it is transformed, where it is only handed on and
-        where it ends up.
+        where it ends up. The graph goes on through calls and operators (a value that is computed from
+        others), and "Called From" shows who calls a function, up to the entry points.
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
@@ -30,7 +31,7 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <!-- The id is also the tool window's title. Keep it equal to KotlinDataFlowToolWindowFactory.TOOL_WINDOW_ID. -->
-        <toolWindow id="Kotlin Data Flow" anchor="right" factoryClass="me.tbsten.kotlindataflow.KotlinDataFlowToolWindowFactory"/>
+        <toolWindow id="Kotlin Data Flow" anchor="right" factoryClass="me.tbsten.kotlindataflow.KotlinDataFlowToolWindowFactory" icon="/icons/dataFlow.svg"/>
     </extensions>
 
     <actions>
