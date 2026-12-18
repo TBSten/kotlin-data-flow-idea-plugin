@@ -36,11 +36,17 @@ kotlin {
         apiVersion.set(KotlinVersion.KOTLIN_2_2)
     }
 }
-// Only the plugin itself is Java 21 bytecode (253 runs on JBR 21; 261+ on JBR 25, which runs it just as
-// well). The tests and the preview stay on 25: the Driver of 263 has Java 25 inline functions.
+// The plugin, its unit tests and the preview are Java 21 bytecode: 253 runs the unit tests (and the
+// plugin) on JBR 21, which rejects newer class files. 261+ run on JBR 25, which runs 21 just as well.
+// Only the end-to-end tests (src/testUi) stay on 25: the Driver of 263 has Java 25 inline functions.
 // There are no Java sources, but the JVM-target check wants compileJava to agree.
-tasks.named<KotlinJvmCompile>("compileKotlin") { compilerOptions.jvmTarget.set(JvmTarget.JVM_21) }
-tasks.compileJava { options.release.set(21) }
+// Every source set but testUi (matched by name, since `preview` is created further down).
+tasks.withType<KotlinJvmCompile>().configureEach {
+    if (name != "compileTestUiKotlin") compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
+}
+tasks.withType<JavaCompile>().configureEach {
+    if (name != "compileTestUiJava") options.release.set(21)
+}
 
 // The UI Composables in src/shared/kotlin are compiled twice: into the plugin against the IDE's
 // bundled Jewel, and into `preview` against standalone Jewel, so the headless PNGs show what ships.
