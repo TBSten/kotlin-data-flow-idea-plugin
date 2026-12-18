@@ -3,7 +3,7 @@
 Draws the result of IntelliJ's Data Flow slicer (**Analyze Data Flow to / from Here**) for Kotlin as a
 graph: where a value is born, where it is transformed, where it is only handed on, and where it ends up.
 
-> Status: prototype. Targets IntelliJ IDEA / Android Studio build 261 and up (2026.1+; Android Studio 2026.2 / build 262 is verified too), K2 mode.
+> Status: prototype. Targets IntelliJ IDEA / Android Studio build 253 and up (2025.3+). Verified on IntelliJ IDEA and Android Studio 253 / 261 / 262 / 263, K2 mode.
 
 ## Try it
 
@@ -29,6 +29,13 @@ The first run downloads the IDE, which takes a while.
 | `./gradlew :idea-plugin:updatePreview` | Re-render the previews and refresh the goldens |
 | `./gradlew :idea-plugin:testUi` | End-to-end test in a real IDE (IDE Starter + Driver). The first run downloads the IDE (~10+ min); screenshots go to `idea-plugin/build/e2e-screenshots` |
 | `./gradlew :idea-plugin:buildPlugin` | Build the plugin zip |
+
+### Supported IDE builds
+
+The plugin is compiled once, against the oldest supported platform (2025.3 = build 253), and declares
+`sinceBuild = 253` with no upper bound. `verifyPlugin` checks binary compatibility against IntelliJ IDEA and
+Android Studio 253 / 261 / 262 / 263, and `test` / `testUi` were run on 253, 261 and 262. To run them against
+another platform: `./gradlew :idea-plugin:test -PideVersion=2026.2.6` (also `testUi`, `runIde`).
 
 ## Layout
 

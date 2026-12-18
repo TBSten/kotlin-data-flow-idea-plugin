@@ -1,8 +1,8 @@
 package me.tbsten.kotlindataflow
 
+import com.intellij.openapi.application.ReadAction
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.intellij.openapi.application.runReadActionBlocking as platformRunReadActionBlocking
 
 /**
  * Base of the platform tests (BasePlatformTestCase + Analysis API).
@@ -50,7 +50,7 @@ abstract class AnalysisTestBase : BasePlatformTestCase() {
      * Runs a read action synchronously from a test on the EDT. Production code should use
      * `ReadAction.nonBlocking()` instead.
      */
-    protected fun <T> runReadActionBlocking(action: () -> T): T = platformRunReadActionBlocking(action)
+    protected fun <T> runReadActionBlocking(action: () -> T): T = ReadAction.compute<T, RuntimeException>(action::invoke)
 
     companion object {
         /** Bundled plugins of the unified IDEA failing to start, and index cleanup at fixture teardown. */

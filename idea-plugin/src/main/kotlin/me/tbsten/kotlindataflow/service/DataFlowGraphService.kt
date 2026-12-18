@@ -1,7 +1,7 @@
 package me.tbsten.kotlindataflow.service
 
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.progress.ProgressIndicator
@@ -60,7 +60,7 @@ class DataFlowGraphService(private val project: Project) {
     }
 
     fun changeDirection(direction: SliceDirection) {
-        val element = lastAtCaret?.let { pointer -> runReadActionBlocking { pointer.element } } ?: return
+        val element = lastAtCaret?.let { pointer -> ReadAction.compute<PsiElement?, RuntimeException> { pointer.element } } ?: return
         analyze(element, direction)
     }
 

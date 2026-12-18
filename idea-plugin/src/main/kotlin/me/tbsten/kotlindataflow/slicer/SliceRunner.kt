@@ -31,15 +31,15 @@ object SliceRunner {
     data class Limits(val maxDepth: Int = 12, val maxNodes: Int = 150)
 
     /** The element the slicer would start from for [atCaret], or null when it cannot slice it. */
-    fun sliceTarget(atCaret: PsiElement, direction: SliceDirection): PsiElement? = ReadAction.computeBlocking<PsiElement?, RuntimeException> {
-        val provider = LanguageSlicing.getProvider(atCaret) ?: return@computeBlocking null
+    fun sliceTarget(atCaret: PsiElement, direction: SliceDirection): PsiElement? = ReadAction.compute<PsiElement?, RuntimeException> {
+        val provider = LanguageSlicing.getProvider(atCaret) ?: return@compute null
         provider.getExpressionAtCaret(atCaret, direction == SliceDirection.TO_HERE)
     }
 
     fun computeGraph(project: Project, target: PsiElement, direction: SliceDirection, limits: Limits = Limits()): FlowGraph? {
         ProgressManager.checkCanceled()
-        return ReadAction.computeBlocking<FlowGraph?, RuntimeException> {
-            val provider = LanguageSlicing.getProvider(target) ?: return@computeBlocking null
+        return ReadAction.compute<FlowGraph?, RuntimeException> {
+            val provider = LanguageSlicing.getProvider(target) ?: return@compute null
             val params = SliceAnalysisParams().apply {
                 dataFlowToThis = direction == SliceDirection.TO_HERE
                 scope = AnalysisScope(project)
@@ -47,9 +47,9 @@ object SliceRunner {
             val rootUsage = provider.createRootUsage(target, params)
             val root = SliceRootNode(project, DuplicateMap(), rootUsage)
             // The root node wraps the file; its only child is the usage for the target itself.
-            val first = root.children.singleOrNull() ?: return@computeBlocking null
+            val first = root.children.singleOrNull() ?: return@compute null
             val walker = Walker(limits)
-            val tree = walker.walk(first, depth = 0) ?: return@computeBlocking null
+            val tree = walker.walk(first, depth = 0) ?: return@compute null
             SliceTreeToGraph.convert(tree, direction, truncated = walker.truncated)
         }
     }

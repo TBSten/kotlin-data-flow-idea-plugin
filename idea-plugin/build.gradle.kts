@@ -1,9 +1,10 @@
-// The build of the IDE plugin (IntelliJ IDEA / Android Studio, build 261 and up).
+// The build of the IDE plugin (IntelliJ IDEA / Android Studio, build 253 and up).
 // Versions live in gradle/libs.versions.toml.
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.intellij.platform.gradle.models.ProductRelease
 import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
@@ -22,15 +23,20 @@ group = "me.tbsten.kotlindataflow"   // CUSTOMIZE
 version = "0.1.0"              // CUSTOMIZE
 
 // JBR 25, which the 261, 262 and 263 platforms run on (standalone Jewel for 263 is Java 25 bytecode too).
+// The plugin itself is compiled to Java 21 bytecode below, because 253 runs on JBR 21.
 // Gradle picks an installed JDK 25 by itself (toolchain auto-detection).
+// Java sources: none, but the JVM-target check wants compileJava to agree with compileKotlin.
+java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
 kotlin {
     jvmToolchain(25)
     compilerOptions {
-        // The IDEs this plugin runs in bundle Kotlin 2.3 (261: 2.3.10, 262: 2.4.0, 263: 2.4.10) and provide the
+        // 253 runs on JBR 21 (261+ on JBR 25, which runs Java 21 bytecode just as well).
+        jvmTarget.set(JvmTarget.JVM_21)
+        // The IDEs this plugin runs in bundle Kotlin 2.2 to 2.4 (253: 2.2.20, 261: 2.3.10, 262: 2.4.0, 263: 2.4.10) and provide the
         // stdlib at runtime, so do not use language features or stdlib API newer than that even though
         // the compiler is newer (see `kotlin` in gradle/libs.versions.toml).
-        languageVersion.set(KotlinVersion.KOTLIN_2_3)
-        apiVersion.set(KotlinVersion.KOTLIN_2_3)
+        languageVersion.set(KotlinVersion.KOTLIN_2_2)
+        apiVersion.set(KotlinVersion.KOTLIN_2_2)
     }
 }
 
@@ -56,7 +62,7 @@ val previewImplementation: Configuration = configurations.getByName("previewImpl
 // The platform to compile and test against. The default (libs.versions.intellijIdea) is the oldest
 // supported one; try another with e.g. `./gradlew test -PideVersion=2026.3.1`.
 val ideVersion = providers.gradleProperty("ideVersion").orElse(libs.versions.intellijIdea).get()
-// IDE Starter (testUi) changed before 262: IdeProductProvider.IU became IdeInfo.IdeaUltimate (in a
+// IDE Starter (testUi) changed at 262: IdeProductProvider.IU became IdeInfo.IdeaUltimate (in a
 // separate product module), and JUnit 5 stopped coming in transitively. See src/testUi*/.
 val legacyStarter = ideVersion.startsWith("2025.") || ideVersion.startsWith("2026.1")
 sourceSets.named("testUi") {
@@ -65,7 +71,7 @@ sourceSets.named("testUi") {
 
 dependencies {
     intellijPlatform {
-        // Build against the oldest supported platform (2026.1 = build 261) so the compiler rejects APIs
+        // Build against the oldest supported platform (2025.3 = build 253) so the compiler rejects APIs
         // newer than it; newer builds are covered by verifyPlugin. intellijIdeaCommunity(...) no longer
         // resolves from 253 on.
         intellijIdea(ideVersion)
@@ -116,7 +122,7 @@ intellijPlatform {
     buildSearchableOptions = false
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "261"
+            sinceBuild = "253"
             // No upper bound: every future build is declared compatible. That promise is only
             // safe with `./gradlew verifyPlugin` (configured below) running on CI; otherwise
             // narrow it to "261.*".
@@ -132,7 +138,7 @@ intellijPlatform {
             select {
                 types = listOf(IntelliJPlatformType.AndroidStudio)
                 channels = listOf(ProductRelease.Channel.RELEASE)
-                sinceBuild = "261"
+                sinceBuild = "253"
             }
         }
         // The slicer classes (SliceNode, SliceRootNode, ...) are @ApiStatus.Internal in 262+, and this
