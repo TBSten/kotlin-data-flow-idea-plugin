@@ -6,6 +6,7 @@ import org.jetbrains.intellij.platform.gradle.models.ProductRelease
 import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -25,13 +26,9 @@ version = "0.1.0"              // CUSTOMIZE
 // JBR 25, which the 261, 262 and 263 platforms run on (standalone Jewel for 263 is Java 25 bytecode too).
 // The plugin itself is compiled to Java 21 bytecode below, because 253 runs on JBR 21.
 // Gradle picks an installed JDK 25 by itself (toolchain auto-detection).
-// Java sources: none, but the JVM-target check wants compileJava to agree with compileKotlin.
-java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
 kotlin {
     jvmToolchain(25)
     compilerOptions {
-        // 253 runs on JBR 21 (261+ on JBR 25, which runs Java 21 bytecode just as well).
-        jvmTarget.set(JvmTarget.JVM_21)
         // The IDEs this plugin runs in bundle Kotlin 2.2 to 2.4 (253: 2.2.20, 261: 2.3.10, 262: 2.4.0, 263: 2.4.10) and provide the
         // stdlib at runtime, so do not use language features or stdlib API newer than that even though
         // the compiler is newer (see `kotlin` in gradle/libs.versions.toml).
@@ -39,6 +36,11 @@ kotlin {
         apiVersion.set(KotlinVersion.KOTLIN_2_2)
     }
 }
+// Only the plugin itself is Java 21 bytecode (253 runs on JBR 21; 261+ on JBR 25, which runs it just as
+// well). The tests and the preview stay on 25: the Driver of 263 has Java 25 inline functions.
+// There are no Java sources, but the JVM-target check wants compileJava to agree.
+tasks.named<KotlinJvmCompile>("compileKotlin") { compilerOptions.jvmTarget.set(JvmTarget.JVM_21) }
+tasks.compileJava { options.release.set(21) }
 
 // The UI Composables in src/shared/kotlin are compiled twice: into the plugin against the IDE's
 // bundled Jewel, and into `preview` against standalone Jewel, so the headless PNGs show what ships.
