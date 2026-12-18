@@ -35,10 +35,10 @@ import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 internal object PreviewInteractionChecks {
     private const val WIDTH = 900
     private const val HEIGHT = 300
-    private const val TOOLBAR_Y = 80f
+    private const val TOOLBAR_Y = 120f
     private const val CONTENT_RIGHT = WIDTH - 12f // the tool window content has 12dp of padding
-    private val zoomOutButton = Offset(CONTENT_RIGHT - 99f, TOOLBAR_Y)
-    private val percentLabel = Offset(CONTENT_RIGHT - 75f, TOOLBAR_Y)
+    private val zoomOutButton = Offset(CONTENT_RIGHT - 111f, TOOLBAR_Y)
+    private val percentLabel = Offset(CONTENT_RIGHT - 76f, TOOLBAR_Y)
     private val zoomInButton = Offset(CONTENT_RIGHT - 39f, TOOLBAR_Y)
     private val fitButton = Offset(CONTENT_RIGHT - 12f, TOOLBAR_Y)
 
@@ -94,10 +94,10 @@ internal object PreviewInteractionChecks {
             if (zoom.zoom >= 1f || zoom.zoom < FlowGraphZoom.MIN) problems += "Fit: zoom is ${zoom.zoom}, expected a shrink below 1"
 
             // At 50% the whole graph is visible and nothing is scrolled: the first node's center is at
-            // (12 + 16 + 100) * 0.5 dp from the left of the content, below the toolbar.
+            // (12 + 16 + 100) * 0.5 dp from the left of the content, below the toolbar and the header/legend rows (40 dp taller than before the call-site view).
             zoom.set(0.5f)
             frames()
-            click(Offset(12f + (16f + 100f) * 0.5f, 12f + 28f + 8f + 14f + 8f + 24f + 4f + (16f + 32f) * 0.5f))
+            click(Offset(12f + (16f + 100f) * 0.5f, 12f + 28f + 8f + 14f + 8f + 24f + 4f + 40f + (16f + 32f) * 0.5f))
             val source = SampleGraphs.toHere.nodes.first { it.role == NodeRole.SOURCE }
             if (clicked.singleOrNull() != source) problems += "clicking the source node at 50% reached $clicked: hit testing does not follow the zoom"
         }
