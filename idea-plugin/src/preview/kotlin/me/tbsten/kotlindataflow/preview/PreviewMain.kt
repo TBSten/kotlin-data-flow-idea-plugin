@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.renderComposeScene
 import me.tbsten.kotlindataflow.graph.SliceDirection
 import me.tbsten.kotlindataflow.ui.DataFlowUiState
+import me.tbsten.kotlindataflow.ui.FlowGraphZoomState
 import me.tbsten.kotlindataflow.ui.KotlinDataFlowToolWindowContent
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
@@ -36,11 +37,15 @@ private data class Scenario(
     val width: Int,
     val height: Int,
     val state: DataFlowUiState,
+    val zoom: Float = 1f,
 )
 
 private val scenarios = listOf(
     Scenario("to-here", width = 1840, height = 300, state = DataFlowUiState.Ready(SampleGraphs.toHere)),
     Scenario("from-here", width = 900, height = 340, state = DataFlowUiState.Ready(SampleGraphs.fromHere)),
+    // Zoomed out the whole graph fits and the toolbar shows the percentage; zoomed in it scrolls.
+    Scenario("zoomed-out", width = 900, height = 300, state = DataFlowUiState.Ready(SampleGraphs.toHere), zoom = 0.5f),
+    Scenario("zoomed-in", width = 900, height = 340, state = DataFlowUiState.Ready(SampleGraphs.fromHere), zoom = 1.5f),
     // Narrow width: the graph must scroll, not squash.
     Scenario("narrow", width = 360, height = 340, state = DataFlowUiState.Ready(SampleGraphs.fromHere)),
     Scenario("empty", width = 480, height = 120, state = DataFlowUiState.Empty),
@@ -80,6 +85,7 @@ fun main(args: Array<String>) {
     // Machine-checked gates, so that a visual review cannot talk itself into a broken image.
     val gateFailures = buildList {
         addAll(PreviewChecks.unexpectedFileSet(outDir, expected))
+        addAll(PreviewInteractionChecks.run().map { "interaction: $it" })
         addAll(
             PreviewChecks.transparentCornerPngs(expected.sorted().map { File(outDir, it) }).map {
                 "transparent corner: ${it.name} — paint the render root with the theme background"
@@ -121,7 +127,7 @@ private fun renderScenario(scenario: Scenario, dark: Boolean, out: File) {
         IntUiTheme(isDark = dark) {
             // Paint the whole root with the theme background; the transparent-corner gate relies on it.
             Box(Modifier.fillMaxSize().background(JewelTheme.globalColors.panelBackground)) {
-                KotlinDataFlowToolWindowContent(scenario.state)
+                KotlinDataFlowToolWindowContent(scenario.state, zoomState = FlowGraphZoomState(scenario.zoom))
             }
         }
     }

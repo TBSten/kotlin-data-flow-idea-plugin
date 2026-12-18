@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -44,6 +45,7 @@ fun KotlinDataFlowToolWindowContent(
     onNodeClick: (FlowNode) -> Unit = {},
     onDirectionChange: (SliceDirection) -> Unit = {},
     modifier: Modifier = Modifier,
+    zoomState: FlowGraphZoomState = remember { FlowGraphZoomState() },
 ) {
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (state) {
@@ -57,7 +59,7 @@ fun KotlinDataFlowToolWindowContent(
             is DataFlowUiState.Ready -> {
                 Header(state.graph, onDirectionChange)
                 Legend()
-                FlowGraphView(state.graph, onNodeClick, Modifier.weight(1f).fillMaxWidth())
+                FlowGraphView(state.graph, onNodeClick, Modifier.weight(1f).fillMaxWidth(), zoomState)
             }
         }
     }

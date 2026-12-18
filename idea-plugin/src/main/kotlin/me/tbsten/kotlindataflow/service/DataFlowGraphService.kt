@@ -20,6 +20,8 @@ import me.tbsten.kotlindataflow.graph.FlowNode
 import me.tbsten.kotlindataflow.graph.SliceDirection
 import me.tbsten.kotlindataflow.slicer.SliceRunner
 import me.tbsten.kotlindataflow.ui.DataFlowUiState
+import me.tbsten.kotlindataflow.ui.FlowGraphZoom
+import me.tbsten.kotlindataflow.ui.FlowGraphZoomState
 
 /** Holds what the tool window shows and runs the slicer in the background. */
 @Service(Service.Level.PROJECT)
@@ -27,6 +29,9 @@ class DataFlowGraphService(private val project: Project) {
 
     private val _state = MutableStateFlow<DataFlowUiState>(DataFlowUiState.Empty)
     val state: StateFlow<DataFlowUiState> = _state.asStateFlow()
+
+    /** The zoom of the graph view. Held here so that it survives re-analysis and so that IDE actions can drive it. */
+    val zoomState: FlowGraphZoomState = FlowGraphZoomState()
 
     /** The element at the caret when the user asked, kept to re-run in the other direction. */
     private var lastAtCaret: SmartPsiElementPointer<PsiElement>? = null
@@ -78,6 +83,9 @@ class DataFlowGraphService(private val project: Project) {
             append(" codes=" + s.graph.nodes.joinToString("|") { it.code })
         }
     }
+
+    /** The zoom as the toolbar shows it, e.g. "110%". For the end-to-end tests. */
+    fun zoomPercent(): String = FlowGraphZoom.percent(zoomState.zoom)
 
     fun navigate(node: FlowNode) {
         val anchor = node.anchor ?: return
