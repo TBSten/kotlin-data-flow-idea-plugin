@@ -111,6 +111,14 @@ class DataFlowGraphE2ETest {
             listOf("Ready direction=CALLED_FROM", "repository.add(", "viewModel.addToCart(1", "viewModel.increase("),
         ),
         Scenario(
+            "implementation-called-from",
+            "src/main/kotlin/sample/ui/Cart.kt",
+            "override fun add(item",
+            "KotlinDataFlow.CalledFrom",
+            // The view model calls it through the CartRepository interface: still the same chain up to the screen.
+            listOf("Ready direction=CALLED_FROM", "repository.add(", "viewModel.addToCart(1", "viewModel.increase("),
+        ),
+        Scenario(
             "data-class-called-from",
             "src/main/kotlin/sample/ui/Cart.kt",
             "class CartItem",

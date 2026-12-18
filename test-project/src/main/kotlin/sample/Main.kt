@@ -25,5 +25,5 @@ fun main() = runBlocking {
     println(relayChain("hand me on"))
     println(shoutedNames(listOf("ada", "grace")))
 
-    println(CartScreen(CartViewModel(CartRepository())).render())
+    println(CartScreen(CartViewModel(InMemoryCartRepository())).render())
 }

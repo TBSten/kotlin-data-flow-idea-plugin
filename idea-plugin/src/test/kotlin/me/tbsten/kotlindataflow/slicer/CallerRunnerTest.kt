@@ -67,6 +67,56 @@ internal class CallerRunnerTest : AnalysisTestBase() {
         assertEquals(1, graph.nodes.size)
     }
 
+    private val interfaceSource = """
+        interface ItemRepository {
+            val label: String
+            fun load(): Int
+        }
+        open class BaseRepository : ItemRepository {
+            override val label: String get() = "base"
+            override fun load(): Int = 0
+        }
+        class RemoteRepository : BaseRepository() {
+            override val label: String get() = "remote"
+            override fun load(): Int = 42
+        }
+        class ItemViewModel(private val repository: ItemRepository) {
+            fun refresh() { println(repository.label); repository.load() }
+        }
+        class ItemScreen(private val viewModel: ItemViewModel) {
+            fun onClick() { viewModel.refresh() }
+        }
+    """.trimIndent()
+
+    fun `test callers of an implementation include the calls made through the interface`() {
+        myFixture.configureByText("Items.kt", interfaceSource)
+        val graph = compute(myFixture.file.findElementAt(interfaceSource.indexOf("fun load(): Int = 42") + 4)!!)
+        println(graph.dump())
+
+        assertEquals("override fun load(): Int", graph.target.code)
+        // `repository.load()` is declared on the interface: that is where the implementation is called from.
+        assertTrue(graph.dump(), graph.nodes.any { it.code == "repository.load()" && it.container == "ItemViewModel.refresh()" })
+        // ...and the chain goes on up to the click handler.
+        assertTrue(graph.dump(), graph.nodes.any { it.code == "viewModel.refresh()" && it.role == NodeRole.SOURCE })
+    }
+
+    fun `test callers of an overriding property include the reads made through the interface`() {
+        myFixture.configureByText("Items.kt", interfaceSource)
+        val graph = compute(myFixture.file.findElementAt(interfaceSource.indexOf("override val label: String get() = \"remote\"") + 13)!!)
+        println(graph.dump())
+
+        assertTrue(graph.dump(), graph.nodes.any { it.code == "repository.label" && it.container == "ItemViewModel.refresh()" })
+        assertTrue(graph.dump(), graph.nodes.any { it.code == "viewModel.refresh()" })
+    }
+
+    fun `test callers of an interface function are the calls made through it`() {
+        myFixture.configureByText("Items.kt", interfaceSource)
+        val graph = compute(myFixture.file.findElementAt(interfaceSource.indexOf("fun load(): Int\n") + 4)!!)
+
+        assertTrue(graph.dump(), graph.nodes.any { it.code == "repository.load()" })
+        assertTrue(graph.dump(), graph.nodes.any { it.code == "viewModel.refresh()" })
+    }
+
     private fun callersAt(marker: String): FlowGraph {
         val text = source
         val index = text.indexOf(marker.replace("<caret>", ""))

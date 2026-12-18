@@ -6,17 +6,25 @@ package sample.ui
  *  - To Here on `quantity` of [CartItem]: set by the constructor default, `copy()` in `increase()`.
  *  - Called From on `addToCart`: `CartScreen.render()` through the button lambda.
  *  - Called From on `CartRepository.add`: the view model functions, then the screen.
+ *  - Called From on `InMemoryCartRepository.add` (the implementation): the same chain, because the
+ *    view model calls it through the [CartRepository] interface.
  */
 data class CartItem(val id: Int, val name: String, val quantity: Int = 1)
 
-class CartRepository {
+interface CartRepository {
+    fun add(item: CartItem)
+
+    fun all(): List<CartItem>
+}
+
+class InMemoryCartRepository : CartRepository {
     private val items = mutableListOf<CartItem>()
 
-    fun add(item: CartItem) {
+    override fun add(item: CartItem) {
         items += item
     }
 
-    fun all(): List<CartItem> = items.toList()
+    override fun all(): List<CartItem> = items.toList()
 }
 
 class CartViewModel(private val repository: CartRepository) {
