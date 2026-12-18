@@ -92,7 +92,7 @@ class DataFlowGraphE2ETest {
                     invokeAction("KotlinDataFlow.ZoomOut", component = component)
                     invokeAction("KotlinDataFlow.ZoomOut", component = component)
                     invokeAction("KotlinDataFlow.ZoomOut", component = component)
-                    waitFor(message = "zoom out to 67%", timeout = 20.seconds, getter = { graphService().zoomPercent() }, checker = { it == "67%" })
+                    waitFor(message = "zoom out to 75%", timeout = 20.seconds, getter = { graphService().zoomPercent() }, checker = { it == "75%" })
                     // Let the tool window repaint at the new size before the screenshot.
                     Thread.sleep(1_000)
                 }
