@@ -46,8 +46,12 @@ private val scenarios = listOf(
     // Zoomed out the whole graph fits and the toolbar shows the percentage; zoomed in it scrolls.
     Scenario("zoomed-out", width = 900, height = 300, state = DataFlowUiState.Ready(SampleGraphs.toHere), zoom = 0.5f),
     Scenario("zoomed-in", width = 900, height = 340, state = DataFlowUiState.Ready(SampleGraphs.fromHere), zoom = 1.5f),
-    // Narrow width: the graph must scroll, not squash.
-    Scenario("narrow", width = 360, height = 340, state = DataFlowUiState.Ready(SampleGraphs.fromHere)),
+    // A computation in the chain: the dotted edge says "id is an input of id.toInt()".
+    Scenario("input-of", width = 1340, height = 300, state = DataFlowUiState.Ready(SampleGraphs.derivedToHere)),
+    Scenario("called-from", width = 900, height = 300, state = DataFlowUiState.Ready(SampleGraphs.calledFrom)),
+    Scenario("narrow-called-from", width = 360, height = 520, state = DataFlowUiState.Ready(SampleGraphs.calledFrom)),
+    // A tool window docked at the side is tall and narrow: the graph flows top to bottom.
+    Scenario("narrow", width = 360, height = 560, state = DataFlowUiState.Ready(SampleGraphs.fromHere)),
     Scenario("empty", width = 480, height = 120, state = DataFlowUiState.Empty),
     Scenario("loading", width = 480, height = 80, state = DataFlowUiState.Loading("repository.getItem()", SliceDirection.FROM_HERE)),
     Scenario("failed", width = 480, height = 80, state = DataFlowUiState.Failed("The slicer cannot analyze \"fun\".")),

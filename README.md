@@ -2,6 +2,14 @@
 
 Draws the result of IntelliJ's Data Flow slicer (**Analyze Data Flow to / from Here**) for Kotlin as a
 graph: where a value is born, where it is transformed, where it is only handed on, and where it ends up.
+It answers the questions a reader has about code:
+
+- *Where does this value come from / where is this field set?* — **To Here**. The graph goes on through
+  calls and operators: `Item.id` is set from `id.toInt()`, which is computed from `ItemApiResponse.id`
+  (dotted edges mean "is an input of a computation").
+- *Where does this value go / where is it shown?* — **From Here**.
+- *Where is this function called from, and finally from where in the UI?* — **Called From**: the call
+  sites up to the entry points (also for a class: where it is constructed).
 
 > Status: prototype. Targets IntelliJ IDEA / Android Studio build 253 and up (2025.3+). Verified on IntelliJ IDEA and Android Studio 253 / 261 / 262 / 263, K2 mode.
 
@@ -14,8 +22,9 @@ Requirements: a JDK 25 is picked up automatically by Gradle's toolchain detectio
 ```
 
 This starts a sandbox IDE with the plugin and opens [`test-project/`](test-project/), a sample Kotlin
-project. Put the caret on a value, then run **Data Flow Graph: To Here** or **From Here** from the editor's
-context menu (or the *Analyze* menu). The graph appears in the **Kotlin Data Flow** tool window on the right.
+project. Put the caret on a value, then run **Data Flow Graph: To Here**, **From Here** or **Called From** from the editor's
+context menu (or the *Analyze* menu). The graph appears in the **Kotlin Data Flow** tool window on the right;
+click a node to select its code in the editor.
 [`test-project/README.md`](test-project/README.md) lists good places to try.
 
 The first run downloads the IDE, which takes a while.

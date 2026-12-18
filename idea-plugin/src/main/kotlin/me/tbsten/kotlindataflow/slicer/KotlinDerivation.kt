@@ -32,7 +32,7 @@ internal object KotlinDerivation {
 
     /** The values that [element] is computed from, or empty when it is not a computation. */
     fun operandsOf(element: PsiElement): List<PsiElement> {
-        val e = normalize(element)
+        val e = withoutParentheses(normalize(element))
         val operands: List<KtExpression?> = when {
             e is KtQualifiedExpression -> {
                 val call = e.selectorExpression as? KtCallExpression
@@ -94,5 +94,12 @@ internal object KotlinDerivation {
 
     private fun isPlainString(e: KtExpression): Boolean = e is KtStringTemplateExpression && !e.hasInterpolation()
 
-    private fun unwrap(e: KtExpression): KtExpression = if (e is KtParenthesizedExpression) e.expression ?: e else e
+    private fun unwrap(e: KtExpression): KtExpression = withoutParentheses(e) as? KtExpression ?: e
+
+    /** `(a - b)` is computed from the same operands as `a - b`. */
+    private fun withoutParentheses(e: PsiElement): PsiElement {
+        var current = e
+        while (current is KtParenthesizedExpression) current = current.expression ?: return current
+        return current
+    }
 }

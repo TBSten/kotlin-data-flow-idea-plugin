@@ -4,6 +4,7 @@ import com.intellij.analysis.AnalysisScope
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
@@ -23,6 +24,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 
 /**
  * Runs IntelliJ's own Data Flow slicer ("Analyze Data Flow to / from Here") and reduces its tree to
@@ -72,14 +74,15 @@ object SliceRunner {
     internal fun codeOf(element: PsiElement): String {
         val range = highlightRange(element)
         val text = element.containingFile?.text?.substring(range.startOffset, range.endOffset) ?: element.text
-        return text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ").take(120)
+        // `(val id: Int)` alone says nothing: name the class it constructs.
+        val prefix = (element as? KtPrimaryConstructor)?.getContainingClassOrObject()?.name.orEmpty()
+        return (prefix + text).lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ").take(120)
     }
 
     /**
      * What a click on the node selects, and what its label shows: the code of the element
      * (`id.toInt()`, from the `i` to the closing parenthesis). A function or class is its signature
-     * (not the body, not the comments in front), and anything longer than a line stops at the
-     * end of its first line.
+     * (not the body, not the comments in front).
      */
     internal fun highlightRange(element: PsiElement): TextRange {
         val firstCode = generateSequence(element.firstChild) { it.nextSibling }
@@ -87,9 +90,7 @@ object SliceRunner {
         val start = firstCode?.textRange?.startOffset ?: element.textRange.startOffset
         var end = signatureEnd(element) ?: element.textRange.endOffset
         val text = element.containingFile?.text ?: return TextRange(start, end)
-        val lineBreak = text.indexOf('\n', start)
-        if (lineBreak in start until end) end = lineBreak
-        // Blanks before the break or the body do not belong to the code.
+        // Blanks before the body do not belong to the code.
         end = start + text.substring(start, end).trimEnd().length
         return TextRange(start, end)
     }
@@ -115,6 +116,11 @@ object SliceRunner {
         /** Elements whose computation was already followed, so that a loop of derivations ends. */
         private val derivedFrom = HashSet<PsiElement>()
 
+        private fun isProjectCode(element: PsiElement): Boolean {
+            val file = element.containingFile?.virtualFile ?: return true
+            return ProjectFileIndex.getInstance(project).isInContent(file)
+        }
+
         /** The slicer node for [element]; the root node wraps the file, its only child is the element itself. */
         fun rootNode(element: PsiElement): SliceNode? {
             val rootUsage = provider.createRootUsage(element, params)
@@ -125,6 +131,9 @@ object SliceRunner {
             ProgressManager.checkCanceled()
             val usage = node.value ?: return null
             val element = usage.element ?: return null
+            // The slicer also walks into library sources (stdlib's toInt() ends up in java.lang.Integer):
+            // not our code. Stopping here makes the call a computation of its inputs instead.
+            if (!isProjectCode(element)) return null
             visited++
             node.calculateDupNode()
             val isDuplicate = node.duplicate != null

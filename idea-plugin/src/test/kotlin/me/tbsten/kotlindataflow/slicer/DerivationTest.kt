@@ -90,6 +90,21 @@ internal class DerivationTest : AnalysisTestBase() {
         assertTrue(graph.dump(), graph.nodes.none { it.code == "1" })
     }
 
+    fun `test a parenthesized computation is followed into its operands`() {
+        val graph = sliceAt(
+            """
+            fun clamp(a: Int, b: Int): Int = (a - b).coerceAtLeast(0)
+            fun use() { println(<caret>clamp(5, 3)) }
+            """.trimIndent(),
+            "println(<caret>clamp", SliceDirection.TO_HERE,
+        )
+        println(graph.dump())
+        val sub = graph.nodes.single { it.code == "(a - b)" }
+        val inputs = graph.edges.filter { it.to == sub.id && it.derived }.map { graph.node(it.from).code }
+        // `(a - b)` itself is a computation of a and b.
+        assertTrue(graph.dump(), "a" in inputs && "b" in inputs)
+    }
+
     fun `test a computation is followed once even when values loop`() {
         val graph = sliceAt(
             """
