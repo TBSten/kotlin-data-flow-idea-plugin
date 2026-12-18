@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import me.tbsten.kotlindataflow.graph.FlowGraph
 import me.tbsten.kotlindataflow.graph.FlowGraphLayout
 import me.tbsten.kotlindataflow.graph.FlowNode
+import me.tbsten.kotlindataflow.graph.SliceDirection
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.IconActionButton
 import org.jetbrains.jewel.ui.component.Text
@@ -191,7 +192,7 @@ private fun FlowGraphCanvas(graph: FlowGraph, onNodeClick: (FlowNode) -> Unit, z
                 graph.edges.forEach { edge ->
                     val from = layout.positions.getValue(edge.from)
                     val to = layout.positions.getValue(edge.to)
-                    drawEdge(from, to, edgeColor(dark))
+                    drawEdge(from, to, edgeColor(dark), edge.derived)
                 }
             }
             graph.nodes.forEach { node ->
@@ -200,6 +201,7 @@ private fun FlowGraphCanvas(graph: FlowGraph, onNodeClick: (FlowNode) -> Unit, z
                     node = node,
                     isTarget = node.id == graph.targetId,
                     dark = dark,
+                    direction = graph.direction,
                     modifier = Modifier
                         .offset(position.x.dp, position.y.dp)
                         .size(FlowGraphLayout.NODE_WIDTH.dp, FlowGraphLayout.NODE_HEIGHT.dp)
@@ -223,7 +225,7 @@ private fun Modifier.zoomed(zoom: Float, width: Dp, height: Dp): Modifier = layo
 }
 
 @Composable
-private fun FlowNodeBox(node: FlowNode, isTarget: Boolean, dark: Boolean, modifier: Modifier) {
+private fun FlowNodeBox(node: FlowNode, isTarget: Boolean, dark: Boolean, direction: SliceDirection, modifier: Modifier) {
     val style = roleStyle(node.role, dark)
     val ring = targetRingColor(dark)
     Box(
@@ -252,7 +254,7 @@ private fun FlowNodeBox(node: FlowNode, isTarget: Boolean, dark: Boolean, modifi
     ) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp).alpha(style.contentAlpha)) {
             Text(
-                text = "${node.role.label} · ${node.kind.label}",
+                text = "${roleLabel(node.role, direction)} · ${node.kind.label}",
                 fontSize = 10.sp,
                 color = style.border,
                 maxLines = 1,
@@ -269,7 +271,7 @@ private fun FlowNodeBox(node: FlowNode, isTarget: Boolean, dark: Boolean, modifi
     }
 }
 
-private fun DrawScope.drawEdge(from: FlowGraphLayout.NodePosition, to: FlowGraphLayout.NodePosition, color: Color) {
+private fun DrawScope.drawEdge(from: FlowGraphLayout.NodePosition, to: FlowGraphLayout.NodePosition, color: Color, derived: Boolean) {
     val w = FlowGraphLayout.NODE_WIDTH.dp.toPx()
     val h = FlowGraphLayout.NODE_HEIGHT.dp.toPx()
     val backwards = to.column <= from.column // a cycle or a same-column edge: route it around
@@ -280,7 +282,7 @@ private fun DrawScope.drawEdge(from: FlowGraphLayout.NodePosition, to: FlowGraph
         moveTo(start.x, start.y)
         cubicTo(start.x + bend, start.y, if (backwards) end.x + bend else end.x - bend, end.y, end.x, end.y)
     }
-    drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
+    drawPath(path, color, style = Stroke(width = 1.5.dp.toPx(), pathEffect = if (derived) derivedEdgeDash(this) else null))
     // Arrowhead pointing into the target node.
     val dir = if (backwards) -1f else 1f
     val a = 7.dp.toPx()

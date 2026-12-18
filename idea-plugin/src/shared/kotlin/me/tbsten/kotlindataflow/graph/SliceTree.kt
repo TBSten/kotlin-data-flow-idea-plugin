@@ -11,8 +11,10 @@ data class SliceTreeNode(
     val kind: NodeKind,
     val anchor: SourceAnchor?,
     val children: List<SliceTreeNode> = emptyList(),
+    /** True when this is not the slicer's next step but an input of (or the result of) the parent's computation. */
+    val derived: Boolean = false,
 ) {
     /** Two usages of the same piece of code are one graph node. */
     val key: String
-        get() = anchor?.let { "${it.filePath}:${it.offset}" } ?: "$container:$code"
+        get() = anchor?.let { "${it.filePath}:${it.offset}-${it.endOffset}" } ?: "$container:$code"
 }

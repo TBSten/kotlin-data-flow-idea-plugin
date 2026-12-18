@@ -75,10 +75,13 @@ internal object KotlinNodeKinds {
     private fun unwrap(element: PsiElement): PsiElement =
         if (element is KtParenthesizedExpression) element.expression ?: element else element
 
-    private fun callKind(call: KtCallExpression): NodeKind {
+    private fun callKind(call: KtCallExpression): NodeKind =
+        if (isConstructorLike(call)) NodeKind.CONSTRUCTOR_CALL else NodeKind.CALL
+
+    /** A capitalized callee is almost always a constructor (or a factory named like one). */
+    fun isConstructorLike(call: KtCallExpression): Boolean {
         val name = (call.calleeExpression as? KtNameReferenceExpression)?.getReferencedName().orEmpty()
-        // A capitalized callee is almost always a constructor (or a factory named like one).
-        return if (name.firstOrNull()?.isUpperCase() == true) NodeKind.CONSTRUCTOR_CALL else NodeKind.CALL
+        return name.firstOrNull()?.isUpperCase() == true
     }
 
     private fun qualifiedKind(e: PsiElement): NodeKind {

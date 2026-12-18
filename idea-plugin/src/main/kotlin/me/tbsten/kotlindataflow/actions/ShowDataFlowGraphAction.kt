@@ -33,3 +33,5 @@ abstract class ShowDataFlowGraphAction(private val direction: SliceDirection) : 
 class ShowDataFlowToHereGraphAction : ShowDataFlowGraphAction(SliceDirection.TO_HERE)
 
 class ShowDataFlowFromHereGraphAction : ShowDataFlowGraphAction(SliceDirection.FROM_HERE)
+
+class ShowCalledFromGraphAction : ShowDataFlowGraphAction(SliceDirection.CALLED_FROM)

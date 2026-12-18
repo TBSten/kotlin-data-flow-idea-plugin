@@ -39,6 +39,8 @@
                     text="Data Flow Graph: To Here" description="Show where the value at the caret comes from, as a graph"/>
             <action id="KotlinDataFlow.FromHere" class="me.tbsten.kotlindataflow.actions.ShowDataFlowFromHereGraphAction"
                     text="Data Flow Graph: From Here" description="Show where the value at the caret goes, as a graph"/>
+            <action id="KotlinDataFlow.CalledFrom" class="me.tbsten.kotlindataflow.actions.ShowCalledFromGraphAction"
+                    text="Data Flow Graph: Called From" description="Show where the function or class at the caret is called from, up to the entry points, as a graph"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <add-to-group group-id="AnalyzeMenu" anchor="last"/>
         </group>

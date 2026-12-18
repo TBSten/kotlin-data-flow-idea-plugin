@@ -40,7 +40,7 @@ internal class SliceRunnerTest : AnalysisTestBase() {
         assertTrue(graph.nodes.filter { it.code == "relay(a)" || it.code == "source()" }.all { it.role == NodeRole.PASS_THROUGH })
     }
 
-    fun `test the slicer stops at a library call, which becomes the source`() {
+    fun `test a library call is a computation of its receiver, which the graph goes on to`() {
         myFixture.configureByText(
             "Flow.kt",
             """
@@ -53,7 +53,9 @@ internal class SliceRunnerTest : AnalysisTestBase() {
         val graph = sliceAtCaret(SliceDirection.TO_HERE)
         println(graph.dump())
 
-        assertEquals(NodeRole.SOURCE, graph.nodes.single { it.code == "a.trim()" }.role)
+        // trim() is not followed into the library; it is a transform of what it is called on.
+        assertEquals(NodeRole.TRANSFORM, graph.nodes.single { it.code == "a.trim()" }.role)
+        assertEquals(NodeRole.SOURCE, graph.nodes.single { it.kind == NodeKind.PARAMETER }.role)
     }
 
     fun `test data flow from here reaches every consumer of a function result`() {
@@ -75,7 +77,7 @@ internal class SliceRunnerTest : AnalysisTestBase() {
         assertTrue("both callers are reached: ${graph.dump()}", graph.nodes.any { it.container == "a()" } && graph.nodes.any { it.container == "b()" })
         assertTrue("something ends the flow: ${graph.dump()}", graph.nodes.any { it.role == NodeRole.SINK })
         assertEquals("the function names itself as its container", "load()", graph.target.container)
-        assertEquals("the comment in front is not part of the label", "fun load(): Item = Item(\"x\")", graph.target.code)
+        assertEquals("neither the comment in front nor the body is part of the label", "fun load(): Item", graph.target.code)
     }
 
     private fun sliceAtCaret(direction: SliceDirection): FlowGraph {

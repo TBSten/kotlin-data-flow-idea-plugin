@@ -10,6 +10,9 @@ import sample.pricing.Cart
 import sample.pricing.CartLine
 import sample.pricing.PriceCalculator
 import sample.relay.relayChain
+import sample.ui.CartRepository
+import sample.ui.CartScreen
+import sample.ui.CartViewModel
 
 fun main() = runBlocking {
     val viewModel = ItemDetailViewModel(ItemRepository(FakeHttpClient()))
@@ -21,4 +24,6 @@ fun main() = runBlocking {
 
     println(relayChain("hand me on"))
     println(shoutedNames(listOf("ada", "grace")))
+
+    println(CartScreen(CartViewModel(CartRepository())).render())
 }
