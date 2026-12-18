@@ -26,6 +26,7 @@ internal class KotlinDataFlowToolWindowFactory : ToolWindowFactory, DumbAware {
                 state = state,
                 onNodeClick = service::navigate,
                 onDirectionChange = service::changeDirection,
+                zoomState = service.zoomState,
             )
         }
     }

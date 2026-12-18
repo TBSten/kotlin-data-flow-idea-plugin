@@ -29,6 +29,9 @@ import kotlin.time.Duration.Companion.seconds
 @Remote("me.tbsten.kotlindataflow.service.DataFlowGraphService", plugin = "me.tbsten.kotlin-data-flow")
 interface DataFlowGraphServiceRef {
     fun debugSummary(): String
+
+    /** The zoom as the tool window's toolbar shows it, e.g. "110%". */
+    fun zoomPercent(): String
 }
 
 /**
@@ -81,6 +84,22 @@ class DataFlowGraphE2ETest {
             // Declarations are labelled by their code, not by the comment in front of them.
             assertTrue(!summary.contains("// Try"), summary)
             assertTrue(summary.contains("SOURCE"), summary)
+
+            // The zoom actions (the toolbar's + / − / Fit as IDE actions) move the zoom the tool window shows.
+            assertTrue(graphService().zoomPercent() == "100%", graphService().zoomPercent())
+            ideFrame {
+                codeEditor {
+                    invokeAction("KotlinDataFlow.ZoomIn", component = component)
+                    waitFor(message = "zoom in to 110%", timeout = 20.seconds, getter = { graphService().zoomPercent() }, checker = { it == "110%" })
+                    invokeAction("KotlinDataFlow.ZoomOut", component = component)
+                    invokeAction("KotlinDataFlow.ZoomOut", component = component)
+                    invokeAction("KotlinDataFlow.ZoomOut", component = component)
+                    waitFor(message = "zoom out to 67%", timeout = 20.seconds, getter = { graphService().zoomPercent() }, checker = { it == "67%" })
+                    // Let the tool window repaint at the new size before the screenshot.
+                    Thread.sleep(1_000)
+                }
+            }
+            takeScreenshot(screenshots.resolve("to-here-ItemDetailScreen-item-zoomed-out.png").toString())
         }
     }
 

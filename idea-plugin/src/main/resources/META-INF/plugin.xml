@@ -42,5 +42,16 @@
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <add-to-group group-id="AnalyzeMenu" anchor="last"/>
         </group>
+        <!-- The graph's zoom, as in the tool window's toolbar. Not in any menu: reachable from Find Action and key bindings. -->
+        <group id="KotlinDataFlow.ZoomGroup" text="Data Flow Graph Zoom" popup="false">
+            <action id="KotlinDataFlow.ZoomIn" class="me.tbsten.kotlindataflow.actions.ZoomInAction"
+                    text="Data Flow Graph: Zoom In" description="Enlarge the data flow graph"/>
+            <action id="KotlinDataFlow.ZoomOut" class="me.tbsten.kotlindataflow.actions.ZoomOutAction"
+                    text="Data Flow Graph: Zoom Out" description="Shrink the data flow graph"/>
+            <action id="KotlinDataFlow.ZoomReset" class="me.tbsten.kotlindataflow.actions.ZoomResetAction"
+                    text="Data Flow Graph: Actual Size" description="Show the data flow graph at 100%"/>
+            <action id="KotlinDataFlow.ZoomFit" class="me.tbsten.kotlindataflow.actions.ZoomFitAction"
+                    text="Data Flow Graph: Fit to Window" description="Zoom so that the whole data flow graph is visible"/>
+        </group>
     </actions>
 </idea-plugin>
