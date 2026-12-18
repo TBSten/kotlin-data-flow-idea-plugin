@@ -21,12 +21,18 @@ data class FlowGraph(
     fun node(id: String): FlowNode = nodes.first { it.id == id }
 }
 
-enum class SliceDirection(val title: String) {
+enum class SliceDirection(val title: String, val shortTitle: String) {
     /** "Analyze Data Flow to Here": where does this value come from? */
-    TO_HERE("Data flow to here"),
+    TO_HERE("Data flow to here", "To here"),
 
     /** "Analyze Data Flow from Here": where does this value go? */
-    FROM_HERE("Data flow from here"),
+    FROM_HERE("Data flow from here", "From here"),
+
+    /**
+     * Not a value flow: who calls this function (or builds this class), and who calls those, up to
+     * the entry points. The nodes are call sites.
+     */
+    CALLED_FROM("Called from", "Called from"),
 }
 
 data class FlowNode(
@@ -40,10 +46,17 @@ data class FlowNode(
     val anchor: SourceAnchor?,
 )
 
-data class FlowEdge(val from: String, val to: String)
+/**
+ * [derived] is false when the value is handed on as it is (the slicer's own flow) and true when
+ * [from] is an input of a computation whose result is [to] (`id` and `id.toInt()`).
+ */
+data class FlowEdge(val from: String, val to: String, val derived: Boolean = false)
 
-/** Where a node lives in the source. [line] is 1-based. */
-data class SourceAnchor(val filePath: String, val fileName: String, val offset: Int, val line: Int)
+/**
+ * Where a node lives in the source: the range of the code it stands for ([offset] until
+ * [endOffset]), which is what a click selects. [line] is 1-based.
+ */
+data class SourceAnchor(val filePath: String, val fileName: String, val offset: Int, val line: Int, val endOffset: Int = offset)
 
 /** What the element is syntactically. Decides whether the node changes the value. */
 enum class NodeKind(val label: String, val transformsValue: Boolean) {

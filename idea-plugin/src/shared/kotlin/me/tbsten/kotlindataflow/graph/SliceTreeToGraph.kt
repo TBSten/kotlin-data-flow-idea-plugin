@@ -15,10 +15,10 @@ object SliceTreeToGraph {
             for (child in node.children) {
                 if (child.key == node.key) continue // the slicer sometimes repeats a usage as its own child
                 edges += when (direction) {
-                    // The child is where the value comes from.
-                    SliceDirection.TO_HERE -> FlowEdge(from = child.key, to = node.key)
+                    // The child is where the value comes from / the call site that leads here.
+                    SliceDirection.TO_HERE, SliceDirection.CALLED_FROM -> FlowEdge(from = child.key, to = node.key, derived = child.derived)
                     // The child is where the value goes.
-                    SliceDirection.FROM_HERE -> FlowEdge(from = node.key, to = child.key)
+                    SliceDirection.FROM_HERE -> FlowEdge(from = node.key, to = child.key, derived = child.derived)
                 }
                 visit(child)
             }
@@ -38,7 +38,10 @@ object SliceTreeToGraph {
                 code = node.code,
                 container = node.container,
                 kind = node.kind,
-                role = classify(
+                role = if (direction == SliceDirection.CALLED_FROM) classifyCallSite(
+                    hasIncoming = (incoming[key] ?: 0) > 0,
+                    hasOutgoing = (outgoing[key] ?: 0) > 0,
+                ) else classify(
                     node.kind,
                     hasIncoming = (incoming[key] ?: 0) > 0,
                     hasOutgoing = (outgoing[key] ?: 0) > 0,
@@ -48,6 +51,13 @@ object SliceTreeToGraph {
             )
         }
         return FlowGraph(direction, targetId = root.key, nodes = flowNodes, edges = edges.toList(), truncated = truncated)
+    }
+
+    /** A call site: the outermost ones are where the call chain starts, the callee at the end is where it lands. */
+    fun classifyCallSite(hasIncoming: Boolean, hasOutgoing: Boolean): NodeRole = when {
+        !hasIncoming -> NodeRole.SOURCE
+        !hasOutgoing -> NodeRole.SINK
+        else -> NodeRole.PASS_THROUGH
     }
 
     /**

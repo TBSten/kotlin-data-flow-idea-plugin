@@ -3,8 +3,10 @@ package me.tbsten.kotlindataflow.service
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -12,12 +14,14 @@ import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import me.tbsten.kotlindataflow.KotlinDataFlowToolWindowFactory
 import me.tbsten.kotlindataflow.graph.FlowNode
 import me.tbsten.kotlindataflow.graph.SliceDirection
+import me.tbsten.kotlindataflow.slicer.CallerRunner
 import me.tbsten.kotlindataflow.slicer.SliceRunner
 import me.tbsten.kotlindataflow.ui.DataFlowUiState
 
@@ -31,30 +35,56 @@ class DataFlowGraphService(private val project: Project) {
     /** The element at the caret when the user asked, kept to re-run in the other direction. */
     private var lastAtCaret: SmartPsiElementPointer<PsiElement>? = null
 
+    /** The analysis that is still running, cancelled when the user asks for another one. */
+    @Volatile
+    private var running: ProgressIndicator? = null
+
+    /** Numbers the analyses so that a slow, superseded one cannot overwrite the newer result. */
+    private val generation = AtomicInteger()
+
     /** Called on the EDT by the actions. */
     fun analyze(atCaret: PsiElement, direction: SliceDirection) {
         lastAtCaret = SmartPointerManager.createPointer(atCaret)
         ToolWindowManager.getInstance(project).getToolWindow(KotlinDataFlowToolWindowFactory.TOOL_WINDOW_ID)?.show()
-        val label = atCaret.text.take(40)
+        val label = atCaret.text.trim().take(40).ifEmpty { "the element at the caret" }
+        val id = generation.incrementAndGet()
+        running?.cancel()
+        if (DumbService.isDumb(project)) {
+            _state.value = DataFlowUiState.Failed("Indexing is in progress. Try again when it has finished.")
+            return
+        }
         _state.value = DataFlowUiState.Loading(label, direction)
         object : Task.Backgroundable(project, "Analyzing ${direction.title.lowercase()}", true) {
+            private fun publish(state: DataFlowUiState) {
+                if (generation.get() == id) _state.value = state
+            }
+
             override fun run(indicator: ProgressIndicator) {
-                val target = SliceRunner.sliceTarget(atCaret, direction)
-                if (target == null) {
-                    _state.value = DataFlowUiState.Failed("The slicer cannot analyze \"$label\". Put the caret on a variable, property, parameter, function or expression.")
-                    return
+                running = indicator
+                val graph = when (direction) {
+                    SliceDirection.CALLED_FROM -> {
+                        val target = CallerRunner.targetOf(atCaret)
+                            ?: return publish(DataFlowUiState.Failed("No function, class or property to find the callers of at \"$label\"."))
+                        CallerRunner.computeGraph(project, target)
+                    }
+                    else -> {
+                        val target = SliceRunner.sliceTarget(atCaret, direction)
+                            ?: return publish(
+                                DataFlowUiState.Failed("The slicer cannot analyze \"$label\". Put the caret on a variable, property, parameter, function or expression."),
+                            )
+                        SliceRunner.computeGraph(project, target, direction)
+                    }
                 }
-                val graph = SliceRunner.computeGraph(project, target, direction)
-                _state.value = graph?.let { DataFlowUiState.Ready(it) }
-                    ?: DataFlowUiState.Failed("No data flow found for \"$label\".")
+                publish(graph?.let { DataFlowUiState.Ready(it) } ?: DataFlowUiState.Failed("No ${direction.title.lowercase()} found for \"$label\"."))
             }
 
             override fun onThrowable(error: Throwable) {
-                _state.value = DataFlowUiState.Failed("Analysis failed: ${error.message ?: error::class.simpleName}")
+                publish(DataFlowUiState.Failed("Analysis failed: ${error.message ?: error::class.simpleName}"))
             }
 
             override fun onCancel() {
-                _state.value = DataFlowUiState.Empty
+                // Only the user cancelling (the progress bar) lands here as the newest analysis.
+                publish(DataFlowUiState.Empty)
             }
         }.queue()
     }
@@ -83,7 +113,9 @@ class DataFlowGraphService(private val project: Project) {
         val anchor = node.anchor ?: return
         ApplicationManager.getApplication().invokeLater {
             val file = LocalFileSystem.getInstance().findFileByPath(anchor.filePath) ?: return@invokeLater
-            OpenFileDescriptor(project, file, anchor.offset).navigate(true)
+            // Select the whole code of the node (`id.toInt()`), not just put the caret at its start.
+            val editor = FileEditorManager.getInstance(project).openTextEditor(OpenFileDescriptor(project, file, anchor.offset), true)
+            editor?.selectionModel?.setSelection(anchor.offset, anchor.endOffset)
         }
     }
 }

@@ -1,7 +1,10 @@
 package me.tbsten.kotlindataflow.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.unit.dp
 import me.tbsten.kotlindataflow.graph.NodeRole
+import me.tbsten.kotlindataflow.graph.SliceDirection
 
 /** How a node role looks. Relays are faint and dashed, the rest are emphasized. */
 internal data class RoleStyle(
@@ -35,7 +38,27 @@ internal fun roleStyle(role: NodeRole, dark: Boolean): RoleStyle = when (role) {
     )
 }
 
+/** How a role is named for [direction]: in a chain of calls the ends are the entry point and the function asked about. */
+internal fun roleLabel(role: NodeRole, direction: SliceDirection): String =
+    if (direction == SliceDirection.CALLED_FROM) {
+        when (role) {
+            NodeRole.SOURCE -> "entry point"
+            NodeRole.SINK -> "asked about"
+            NodeRole.TRANSFORM, NodeRole.PASS_THROUGH -> "caller"
+        }
+    } else {
+        role.label
+    }
+
+/** The roles that appear in a graph of [direction], for the legend. */
+internal fun legendRoles(direction: SliceDirection): List<NodeRole> =
+    if (direction == SliceDirection.CALLED_FROM) listOf(NodeRole.SOURCE, NodeRole.PASS_THROUGH, NodeRole.SINK) else NodeRole.entries
+
 /** The ring around the node the user asked about. */
 internal fun targetRingColor(dark: Boolean): Color = if (dark) Color(0xFFC77DFF) else Color(0xFF8A2BE2)
 
 internal fun edgeColor(dark: Boolean): Color = if (dark) Color(0xFF8C9096) else Color(0xFF80868B)
+
+/** Dots for an edge that says "is an input of" instead of "is handed on". */
+internal fun derivedEdgeDash(density: androidx.compose.ui.unit.Density): PathEffect =
+    with(density) { PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())) }
