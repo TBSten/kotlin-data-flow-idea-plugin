@@ -1,6 +1,9 @@
-// The build of the IDE plugin (IntelliJ IDEA / Android Studio, build 262 and up).
+// The build of the IDE plugin (IntelliJ IDEA / Android Studio, build 261 and up).
 // Versions live in gradle/libs.versions.toml.
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.models.ProductRelease
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
@@ -18,16 +21,16 @@ plugins {
 group = "me.tbsten.kotlindataflow"   // CUSTOMIZE
 version = "0.1.0"              // CUSTOMIZE
 
-// JBR 25, which the 262 and 263 platforms run on (standalone Jewel for 263 is Java 25 bytecode too).
+// JBR 25, which the 261, 262 and 263 platforms run on (standalone Jewel for 263 is Java 25 bytecode too).
 // Gradle picks an installed JDK 25 by itself (toolchain auto-detection).
 kotlin {
     jvmToolchain(25)
     compilerOptions {
-        // The IDEs this plugin runs in bundle Kotlin 2.4 (262: 2.4.0, 263: 2.4.10) and provide the
+        // The IDEs this plugin runs in bundle Kotlin 2.3 (261: 2.3.10, 262: 2.4.0, 263: 2.4.10) and provide the
         // stdlib at runtime, so do not use language features or stdlib API newer than that even though
         // the compiler is newer (see `kotlin` in gradle/libs.versions.toml).
-        languageVersion.set(KotlinVersion.KOTLIN_2_4)
-        apiVersion.set(KotlinVersion.KOTLIN_2_4)
+        languageVersion.set(KotlinVersion.KOTLIN_2_3)
+        apiVersion.set(KotlinVersion.KOTLIN_2_3)
     }
 }
 
@@ -50,12 +53,22 @@ sourceSets {
 idea.module.generatedSourceDirs.add(layout.buildDirectory.dir("generated/sources/preview/kotlin").get().asFile)
 val previewImplementation: Configuration = configurations.getByName("previewImplementation")
 
+// The platform to compile and test against. The default (libs.versions.intellijIdea) is the oldest
+// supported one; try another with e.g. `./gradlew test -PideVersion=2026.3.1`.
+val ideVersion = providers.gradleProperty("ideVersion").orElse(libs.versions.intellijIdea).get()
+// IDE Starter (testUi) changed before 262: IdeProductProvider.IU became IdeInfo.IdeaUltimate (in a
+// separate product module), and JUnit 5 stopped coming in transitively. See src/testUi*/.
+val legacyStarter = ideVersion.startsWith("2025.") || ideVersion.startsWith("2026.1")
+sourceSets.named("testUi") {
+    kotlin.srcDir(if (legacyStarter) "src/testUiStarter261/kotlin" else "src/testUiStarter262/kotlin")
+}
+
 dependencies {
     intellijPlatform {
-        // Build against the oldest supported platform (2026.2 = build 262) so the compiler rejects APIs
+        // Build against the oldest supported platform (2026.1 = build 261) so the compiler rejects APIs
         // newer than it; newer builds are covered by verifyPlugin. intellijIdeaCommunity(...) no longer
         // resolves from 253 on.
-        intellijIdea(libs.versions.intellijIdea.get())
+        intellijIdea(ideVersion)
         // Brings the Analysis API (K2), so analyze { } works without further dependencies.
         bundledPlugin("org.jetbrains.kotlin")
         // Jewel, Compose and Skiko come from the IDE rather than from the plugin. Each line pairs
@@ -88,6 +101,10 @@ dependencies {
     "testUiCompileOnly"("org.jetbrains.compose.runtime:runtime:$composeVersion")
     // Starter pulls in the JUnit Vintage engine, which refuses to start without JUnit 4.12+.
     "testUiRuntimeOnly"(libs.junit4)
+    if (legacyStarter) {
+        "testUiImplementation"("org.junit.jupiter:junit-jupiter:5.11.4")
+        "testUiRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+    }
     val jewelForIde = libs.versions.jewelForIde.get()
     previewImplementation("org.jetbrains.jewel:jewel-int-ui-standalone:${libs.versions.jewel.get()}-$jewelForIde")
     // Without it AllIconsKeys render as magenta placeholders in the standalone preview.
@@ -99,10 +116,10 @@ intellijPlatform {
     buildSearchableOptions = false
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "262"
+            sinceBuild = "261"
             // No upper bound: every future build is declared compatible. That promise is only
             // safe with `./gradlew verifyPlugin` (configured below) running on CI; otherwise
-            // narrow it to "262.*".
+            // narrow it to "261.*".
             untilBuild = provider { null }
         }
     }
@@ -111,7 +128,21 @@ intellijPlatform {
     pluginVerification {
         ides {
             recommended()
+            // The Android Studio releases in the range (the IDEs this plugin is mainly used in).
+            select {
+                types = listOf(IntelliJPlatformType.AndroidStudio)
+                channels = listOf(ProductRelease.Channel.RELEASE)
+                sinceBuild = "261"
+            }
         }
+        // The slicer classes (SliceNode, SliceRootNode, ...) are @ApiStatus.Internal in 262+, and this
+        // plugin is built on them on purpose (it draws what the slicer finds). Keep that from failing
+        // the build; binary incompatibilities and broken plugin structure still fail it.
+        failureLevel = listOf(
+            VerifyPluginTask.FailureLevel.COMPATIBILITY_PROBLEMS,
+            VerifyPluginTask.FailureLevel.INVALID_PLUGIN,
+            VerifyPluginTask.FailureLevel.MISSING_DEPENDENCIES,
+        )
     }
 }
 

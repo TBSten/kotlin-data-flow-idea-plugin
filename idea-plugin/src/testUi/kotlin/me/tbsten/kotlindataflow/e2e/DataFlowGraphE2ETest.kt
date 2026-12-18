@@ -11,12 +11,10 @@ import com.intellij.driver.sdk.ui.components.common.ideFrame
 import com.intellij.driver.sdk.waitFor
 import com.intellij.driver.sdk.waitForIndicators
 import com.intellij.ide.starter.driver.engine.runIdeWithDriver
-import com.intellij.ide.starter.models.IdeInfo
 import com.intellij.ide.starter.models.TestCase
 import com.intellij.ide.starter.plugins.PluginConfigurator
 import com.intellij.ide.starter.project.LocalProjectInfo
 import com.intellij.ide.starter.runner.Starter
-import com.intellij.tools.ide.starter.product.idea.ultimate.IdeaUltimate
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
@@ -47,7 +45,7 @@ class DataFlowGraphE2ETest {
 
         Starter.newContext(
             testName = "dataFlowGraphToHere",
-            testCase = TestCase(IdeInfo.IdeaUltimate, projectInfo = LocalProjectInfo(projectDir))
+            testCase = TestCase(ideaUltimate(), projectInfo = LocalProjectInfo(projectDir))
                 .withVersion(checkNotNull(System.getProperty("ide.test.version"))),
         ).apply {
             PluginConfigurator(this).installPluginFromPath(Path.of(checkNotNull(System.getProperty("path.to.build.plugin"))))
